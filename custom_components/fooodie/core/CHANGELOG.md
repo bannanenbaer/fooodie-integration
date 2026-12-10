@@ -1,0 +1,239 @@
+# Changelog
+
+**English** · [Deutsch](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/de.md) · [Español](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/es.md) · [Français](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/fr.md) · [Italiano](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/it.md) · [Nederlands](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/nl.md)
+
+## [Unreleased]
+- **Integration (HACS):** the integration now has its own repository, [bannanenbaer/fooodie-integration](https://github.com/bannanenbaer/fooodie-integration) – the Home Assistant marketplace takes no repository that also contains an app. It is published there automatically with every release, with the same version and the signed `fooodie.zip`. Installed through HACS from `bannanenbaer/fooodie` before? In HACS remove that custom repository (your data in `/config/fooodie` stays), add `bannanenbaer/fooodie-integration` and download Fooodie again. The app does not change.
+
+## 0.9.2.8 – Home Assistant theme in the sidebar
+- The Fooodie page in the sidebar now takes over your Home Assistant theme: colours, accent colour, font, card corners and shadows. Switching the theme or light/dark mode in Home Assistant applies at once, without reloading.
+- New setting under ❓ Help → Design: “Use the Home Assistant theme” (default) or “Fooodie's own”. It is remembered per person, like the language. Fooodie's own look follows light/dark mode of the device.
+
+## 0.9.2.7 – tidier code
+- For developers: the long explanations of the meal plan, the learning and the barcode scanner moved from the code to docs/how-it-works.md; comments that only repeated the code are gone. Nothing changes in use.
+
+## 0.9.2.6 – small fixes found by the tests
+- Pantry: “goes on the list” stays marked after reloading the page.
+- 🖨 Print / 📄 PDF: a recipe picture that no longer fits on the first page is now printed on the next one instead of being left out.
+- An ingredient with an absurdly long number no longer breaks scaling the servings; the line stays as it is.
+- A line with only “#” in an imported ingredient list no longer becomes an empty heading.
+- Every line of the app is now covered by tests.
+
+## 0.9.2.5 – type checks
+- For developers: the code is now checked with mypy in CI and before every commit (prek); a few inconsistencies it found are fixed. Nothing changes in use.
+
+## 0.9.2.4 – clearer error handling
+- Background work (imports, pictures, plans, reminders, voice assistant) now writes every unexpected error with its details to the log instead of dropping it silently, and keeps running.
+- Error messages keep their reason (e.g. “Mealie could not be read: 401 Unauthorized”, “TV could not be started: …”).
+- In the Home Assistant integration, errors of Home Assistant services are recognised as such: the AI fallback, the settings choices and the Mealie check carry on as in the app.
+
+## 0.9.2.3 – no FAQ in the steps
+- Imported recipes no longer take a page's questions and answers as steps (“Why is it called …?”, “How long does it keep?” – Dr. Oetker puts its FAQ into the recipe data). Recipes saved before keep their steps; remove such steps with ✏️ Edit.
+
+## 0.9.2.2 – printing from iPhone and iPad
+- **🖨 Print in a recipe works in the Home Assistant app on iPhone and iPad:** Fooodie prints the sheet itself on the network printer – picture, ingredients in the chosen servings, steps with their pictures. Long steps are split as in the cooking mode, and above each step stands what it needs. In colour and on both sides when the printer can.
+- **Printer choice:** with no printer set, Fooodie searches the home network – one found is used and kept, several: you pick one (kept too), none: a hint with the way to the settings. You always see “✓ Printed” or a clear reason (printer off, format not supported …). Printers that take no PDF get AirPrint/IPP Everywhere pictures.
+- **📄 Save as PDF** in a recipe: the same sheet as a file (share or download).
+- The shopping list uses the same printer choice and never prints an empty sheet. Port 9100 is only used when the address names it (“192.168.1.20:9100”).
+
+## 0.9.2.1 – cleaner uploads
+- **Uploaded and imported recipes:** an ingredient that the page or the scan breaks over two lines (“3 EL rote” + “vegane Thai-Curry -Paste”) becomes one line again, and advertising after a dash leaves the title (“… – dein neues Lieblingsrezept”). Recipes saved before stay as they are.
+- **Long steps** that hold half the recipe are shown as several shorter steps (recipe, cooking mode, voice); the stored recipe stays unchanged.
+- The week view no longer shows “✨ AI plan” twice next to a meal.
+
+## 0.9.2 – security and polish
+- **Important for your own automations:** filling the shopping list and scanning barcodes now need an API key (header `X-Api-Key`) – the Home Assistant address alone is no proof any more. Create a key with the new right **“Shopping only”** under ⚙ Settings → API keys and see the README (“Your own automations”). Dashboard cards and the sidebar work as before.
+- **Device keys:** every browser or app gets exactly one key, named after the device (“Device: iPad (App)”); a valid key stays, a key deleted in Fooodie is replaced by the next confirmation. If the browser's storage is cleared, the device gets a new key; the old one expires after 90 days unused (or delete it under API keys).
+- **Cooking mode** keeps the screen on when Home Assistant rearranges the dashboard (the screen of iPads used to go dark).
+- Cards no longer get errors that make Home Assistant write device keys into its log; keys can travel in a header (README).
+- Many fixes from a complete test and a security review: safer uploads, pictures, printer, searches and limits; step ingredients ignore notes and finished mixtures; clearer week hints, settings in four groups, equal recipe tiles.
+
+## 0.9.1 – print the shopping list yourself
+- **Network printer:** Fooodie prints the shopping list itself – no Home Assistant script needed. In the setup (🛒 Shopping list) “🔎 Find printer” searches the home network, or you type the printer's IP address; “Print a test page” checks it. Works with AirPrint/IPP printers (PDF) and printers on port 9100 (PostScript).
+- The 🖨 Print button uses the printer when one is set, otherwise the print script as before.
+
+## 0.9.0.3 – bug fixes
+- Scanning a product no longer ticks off unrelated short entries (“Ei” no longer matches “Weizenmehl”).
+- Renaming a scanned item on the Einkaufsliste (HACS) replaces the old entry instead of keeping both.
+- **What's new** shows the newest version again (four-part versions like 0.9.0.2 were skipped).
+- The settings still list your to-do lists if Home Assistant does not answer the services query.
+- Missing translations added.
+
+## 0.9.0.2 – voice controlled cooking mode
+- “Next step”, “step back”, “repeat the step” and “stop cooking” now also control the recipe's open cooking page, in the app and HACS integration.
+
+## 0.9.0.1 — Release build correction
+- Technical correction to the release build; no visible app changes.
+
+## 0.9.0 – also as a Home Assistant integration (HACS), new settings, allergy welcome
+- **Also available as an integration through HACS** – for Home Assistant Container and Core, where apps are not
+  available. Same panel, card and features; the person is taken from the Home Assistant login. A few things only the app
+  can do (import browser, text recognition without AI, network storage, direct port); the settings say so. Use either
+  the app or the integration, not both (the integration warns if the app runs on the same Home Assistant).
+- **Allergy welcome:** the first time a person opens Fooodie, it asks once for allergies and intolerances (common ones as
+  one-tap buttons). Remembered per person, so it does not come back on another device; people who already entered
+  allergies are not asked.
+- **Settings look the same everywhere:** a fixed-size dialog, label on the left and control on the right, drop-down lists
+  in Fooodie's style with keyboard and screen reader support, −/＋ buttons for numbers and times. TV, “switch the TV on
+  with” and the print script are picked by their name in Home Assistant. On wide screens all categories are visible at once.
+- **What's new:** after an update, admins see once what is new – in their language. It can be opened again under
+  ⚙ Settings → Tools → 📰 What's new. The README and this changelog are available in all six built-in languages.
+- Recipe import and the shopping preview show their progress in your language again.
+- Opened drop-down lists (e.g. the recipe classification) use the colours of your Home Assistant theme.
+- Internal: the API moved into `api.py`, shared by app and integration; the online demo can open the settings; Pillow 13
+  in the integration tests too. No change in behaviour.
+
+## 0.8.2 – dashboard cards confirm their device without a login token
+- The dashboard card no longer sends the Home Assistant login token of the browser. It sends a one-time random value
+  (192 bit, valid for one minute, used once) with its `rest_command.fooodie_post` call; Home Assistant records which
+  logged-in person made that service call, and Fooodie reads it from the `call_service` event over its own Supervisor
+  connection. Only direct calls of a person count (no automations or scripts, no parent context). Without the event the
+  card is not confirmed – there is no fallback. Fooodie no longer connects to `homeassistant:8123` at all, so there is no
+  connection with an unverified certificate anymore.
+- Tests: about 190 new tests for the HTTP endpoints (who may do what: confirmed device, API key, sidebar, Home
+  Assistant itself), the background jobs, the import browser, the AI providers, PDF/photo reading, the voice assistant,
+  translations, planning, pantry, filters, ingredients, data migration, Mealie, reminders and the Home Assistant WebSocket
+  client. Test coverage 97.7 % of the lines and 93.5 % of the branches; CI fails below 95 % / 85 %.
+- Stricter linter: ruff now also checks pycodestyle warnings, bugbear, builtins, comprehensions and bandit (security)
+  rules; all findings fixed (exceptions are chained with `raise … from`, no shadowed builtins, shorter lines). The few
+  deliberate exceptions are explained in `ruff.toml`. No change in behaviour.
+- Reproducible image build: Ubuntu packages from a fixed archive snapshot (amd64), timestamps from `SOURCE_DATE_EPOCH`,
+  no build traces in the image. A new workflow builds the image twice and checks that the digests are equal
+  (docs/reproducible-build.md, including the limits on aarch64). The app itself does not change.
+
+## 0.8.1 – security updates
+- Pillow 13.0.0 (fixes all known Pillow vulnerabilities; 12.x stays affected). Pillow 13 needs Python 3.11 or newer, so the
+  app now builds on the Playwright image for Ubuntu 24.04 (Python 3.12) instead of 22.04 (Python 3.10). Playwright stays 1.65.3.
+
+## 0.8.0 – everything in English
+- **Breaking: API keys must be created again.** API keys and device keys are now stored as PBKDF2 hashes (200 000
+  iterations, app-wide random pepper in `/data/key_pepper`) instead of SHA-256. Old hashes cannot be converted: existing API
+  keys are marked “invalid since 0.8.0, please create again” (an admin creates new ones under ⚙ Settings → Tools → API
+  keys and deletes the old entries); dashboard cards get a new device key through the Home Assistant login automatically.
+- Code, comments, file names, database tables and columns, setting names, API paths and JSON fields are English now
+  (e.g. `essen.py` -> `server.py`, `karte.js` -> `card.js`, `rezepte` -> `recipes`, `waehler` -> `voters`,
+  `/api/rezept/<id>` -> `/api/recipe/<id>`).
+- Existing data is moved over on the first start: the database (a copy stays as `/data/fooodie.db.before-0.8.0`; nothing is
+  deleted), the settings (also old names from the Supervisor options), pictures, translations, the encryption key, voice
+  assistant sentences and the backups on the network storage. Dashboard cards keep their configuration (`groesse`, `tage` …)
+  and devices stay confirmed.
+- `rest_command`: the variables are now called `path` and `data` (README). The old names `pfad` and `daten` keep working –
+  the card and the voice assistant send both.
+- The voice assistant automation is written again on every start while the voice assistant is on.
+- Scripts and automations using the old API paths for barcodes, the shopping list and batch import keep working.
+- Weekdays are stored as Mon … Sun.
+
+## 0.7.0 – AI providers, own image server, settings only in the app, security
+- Voice assistant (Settings → Language → Voice assistant): Fooodie creates the automation “Fooodie – voice assistant” in Home
+  Assistant itself and answers in the language you speak – English, German, Spanish, French, Dutch and Italian built in; for
+  AI-translated languages the AI writes the sentences and day words (checked before use). “What's for dinner today/on Friday?”,
+  “Read me the meal plan”, “What do I need for lasagne?”, cooking by voice (“start the cooking mode”, “next step”, “step back”,
+  “repeat the step”), “Add the ingredients for tomorrow to the shopping list”, “Do we still have rice?”, “Plan lasagne for
+  Saturday”, “I want something else on Friday”, “I vote for/against …”. A speaker counts as the household (may suggest, swap and
+  fill the shopping list, never votes); voting only when Home Assistant knows the person. Fooodie reads the person from the
+  automation's own run and only answers requests that come from a real run.
+- Dashboard cards confirm the device themselves with the Home Assistant login (Home Assistant tells Fooodie whose login it is;
+  it is not stored, failed attempts are slowed down) – nobody has to open the sidebar first.
+- 🌐 Translate a recipe into your language (recipe editor; imported or shown recipes in another language offer it). The AI fills
+  in title, ingredients and steps; nothing is saved until you press Save. Quantities and line counts must stay the same.
+- The language button shows the current language and opens a list of all languages.
+- Settings live only in Fooodie (⚙), no longer twice in Home Assistant (Apps → Fooodie → Configuration). On the first start
+  all earlier values (including keys) are taken over.
+- AI providers as a list: Ollama, Google Gemini, Anthropic Claude, OpenAI and any OpenAI-compatible service (OpenRouter,
+  LM Studio, LocalAI …), each with address/model/key; the order is the order they are asked. Keys are never shown again.
+  The AI already set up in Home Assistant is listed with a hint which ones were found.
+- AI pictures: image AI in Home Assistant, an AI provider (OpenAI, Gemini), your own image server (Automatic1111/Forge,
+  Fooocus-API or OpenAI-compatible) or the free Pollinations service.
+- Voting, rating and suggesting from a dashboard card only as a confirmed person (opening Fooodie in the sidebar once confirms
+  the device). Fixed days can only be moved by admins. The import browser runs without root rights in its own process.
+  CORS only for the own Home Assistant, size limits before reading, uploads removed after import, recipe titles from the web
+  without links in notifications, barcode library with integrity check.
+- Changes only as a confirmed person (sidebar, API key or confirmed device) – a name sent along no longer counts anywhere.
+  Without a person, Home Assistant may only fill/sort the shopping list and book barcodes (automations). With “registered
+  only”, dashboard cards on unconfirmed devices show just the plan and voting. The sidebar is now open to all users (settings
+  stay with Home Assistant administrators), so everyone can confirm their device. API keys act only as the person who makes them.
+- Import and pictures: every redirect is checked and only the checked address is connected (nothing in the home network,
+  not even via a re-pointed name), no WebSockets in the import browser, pictures decoded at reduced size, PDFs limited and all
+  temporary files removed. On the direct port only own server names and JSON from the own page.
+- Limits against overload: quantities, dates, list lengths, concurrent large uploads, waiting uploads; Mealie only on its own server.
+- Translation runs in smaller batches and uses the AI in Home Assistant first.
+- Spanish, French, Dutch and Italian are built in (sprachen/*.json, work without any AI; they win over an AI run, corrections
+  in the translation editor go on top). The language setting offers them directly.
+- Every translation is checked (placeholders and emoji kept, nothing left in English, right script, informal address, line
+  breaks, length): an AI run only takes texts that pass and asks once more for the rest; the translation editor shows the hints
+  with a filter and “✨ Retranslate flagged texts”. Tool for the built-in languages: `werkzeuge/sprachen.py` (check, fill gaps
+  with an AI or by hand), also run on GitHub for every push.
+- Shopping list in Spanish, French, Dutch and Italian: ingredients, units (“2 cucharadas”, “3 gousses”, “1 blik”, “2 spicchi”) and
+  plurals are understood and added up; units, packs and shop sections are written in that language (before they came out in
+  English). Lines in another language are rewritten by the AI into the language of the list.
+- Reminder text fixed: “1 dish” / “3 dishes” (it said “dishen”).
+- Left-over German fixed: weekday names and “zweimal Fleisch” in plan hints, “zuletzt” on recipe cards; the filter chips
+  switch language right away.
+- Translations: spaces and line breaks at the edges are kept (no more glued words), the AI always uses the informal form and
+  the same core terms (translated once and given to every batch); “🔄 Translate everything again” keeps hand-edited texts.
+- AI in Home Assistant: a short overload or per-minute limit pauses it for one minute (not an hour); urgent jobs wait for it
+  instead of falling back to a slow local model.
+- Pages that block with HTTP 402 (e.g. Allrecipes) now say so instead of “page not found”.
+
+## 0.6.0 – Setup, languages, international shopping list
+- First start: a guided setup for Home Assistant administrators – people (from Home Assistant), AI (with a test), shopping list
+  (any to-do list), recipes (Mealie, bookmarklet), network storage, language. Can be run again under Settings → Tools.
+- Settings in categories (People, Planning, Voting, Reminders, Shopping, AI, Import, Language, Storage & security, Tools),
+  saved immediately. Only Home Assistant administrators can open them (checked with Home Assistant).
+- Any language: the connected AI translates Fooodie into the Home Assistant language; a built-in editor corrects single texts
+  (kept when translating again). The EN/DE button also cycles through translated languages.
+- Shopping list understands English: units (lb, oz, tbsp, tsp, cup, clove, can, tin, bunch …), plurals, synonyms (cilantro =
+  coriander, beef mince = ground beef …), English names and sections, “1 can chopped tomatoes (400 g each)”. Lines in other
+  languages are rewritten once by the AI and then added up.
+- The bookmarklet moved from the import window to Settings → Import and the setup.
+- Empty recipe list shows a welcome instead of “Nothing found”; web search offers English recipe sites instead of German shops.
+
+## 0.5.0 – Activities, AI images, new logo
+- Activities: days without cooking such as “🍲 Leftovers” and “🍽️ Eating out” are built in. Change and extend them in the settings
+  (name, icon), with how often the AI may plan them (never, about once a month, every 2 weeks, 1–3 times a week) and allowed
+  weekdays. The AI plan spreads them out, never two in a row; when suggesting, they are one tap away. Existing recipes called
+  “Leftovers”/“Reste” are taken over. Activities never land on the shopping list.
+- ✨ One-click AI image for recipes without a photo: via an image-capable AI in Home Assistant or the free service Pollinations
+  (receives only the dish name and main ingredients). Settings → Features → AI images.
+- New logo and app icon.
+- Design: status chips on the photo easier to read, import link field without clipped hint, labelled arrows, bigger touch targets on phones.
+
+## 0.4.0 – Easier settings
+- Phones for reminders: the phones with the Home Assistant app are listed; just pick a person for each.
+- “Offload storage” (was NAS): choose a network storage set up in Home Assistant from a list.
+- AI section: Ollama address and model (picked from a list once Ollama answers), Gemini and Claude keys (never shown again),
+  and “AI from Home Assistant”: pick an AI set up in HA (Google, OpenAI, Claude, Ollama …) – Fooodie uses it via HA and never sees the keys.
+- Writing a recipe: one field per ingredient (Enter adds the next, ✕ removes, pasting several lines splits them); hints for steps.
+- Import from pages without recipe data: ads, FAQ, shop notes, links to other recipes and stories are no longer taken as steps.
+
+## 0.3.1
+- “Today” in the large card and the day panel showed vertically as “T o” – fixed, wide and on the phone.
+
+## 0.3.0 – Switch from Mealie
+- Settings → “Switch from Mealie”: copies all recipes (ingredients, steps, servings, time, picture, source) in one go.
+  With the Mealie integration in Home Assistant nothing needs to be entered; otherwise the Mealie address and an API token
+  (used for this run only, never stored). Running it again skips recipes already copied; Mealie stays unchanged.
+
+## 0.2.0 – Fooodie
+- The app is now called **Fooodie** (slug `fooodie`, card `custom:fooodie-card`).
+- EN/DE button in the toolbar: switches the language at once, without saving or reloading; remembered per person.
+  The language option in the settings also applies immediately.
+
+## 0.1.2 – Menus
+- Plan a whole menu per day: “＋ Starter”, “＋ Side”, “＋ Dessert” below the dish – a recipe (matching ones first) or free text
+  (“rice”). One starter and one dessert per day, any number of sides; shown small in the week list.
+- The shopping list includes the ingredients of the courses; courses added later still get onto the list next time.
+- Admin buttons only appear in the sidebar (admin actions need a verified person).
+
+## 0.1.1 – Security fixes
+- Admin actions only with a verified person (sidebar via Ingress, or an API key); a name sent by the dashboard card is not enough.
+- Import browser: current Chromium (Playwright 1.65.2), no access to local-network addresses, no credentials in its environment.
+  Images only from public http(s) addresses, at most 15 MB / 40 megapixels.
+- Limits against denial of service: at most 31 days per plan/AI plan/vote/shopping run, recipe size limits, faster step matching,
+  request size limit, at most 3 shopping previews at once; crashed imports are not retried after a restart.
+- Type checks when saving recipes, PDF temp images removed, internal file marker in recipe text rejected.
+
+## 0.1.0
+- First public version: English by default, German selectable (follows the Home Assistant user language).
+- Meal plan with voting, AI plan with variety rules, recipe import (link, text, photo/PDF, bookmarklet), cooking mode,
+  shopping list, optional pantry with barcode scanning, ratings, encrypted allergies/preferences, reminders.

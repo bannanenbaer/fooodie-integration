@@ -1,0 +1,161 @@
+# Wijzigingslogboek
+
+[English](../CHANGELOG.md) · [Deutsch](de.md) · [Español](es.md) · [Français](fr.md) · [Italiano](it.md) · **Nederlands**
+
+## [Unreleased]
+- **Integratie (HACS):** de integratie heeft nu een eigen repository, [bannanenbaer/fooodie-integration](https://github.com/bannanenbaer/fooodie-integration) – de Home Assistant-marketplace neemt geen repository op dat ook een app bevat. Ze wordt daar bij elke release automatisch gepubliceerd, met hetzelfde versienummer en de ondertekende `fooodie.zip`. Eerder via HACS uit `bannanenbaer/fooodie` geïnstalleerd? Verwijder in HACS die aangepaste repository (je gegevens in `/config/fooodie` blijven), voeg `bannanenbaer/fooodie-integration` toe en download Fooodie opnieuw. Voor de app verandert er niets.
+
+## 0.9.2.8 – Home Assistant-thema in de zijbalk
+- De Fooodie-pagina in de zijbalk neemt nu je Home Assistant-thema over: kleuren, accentkleur, lettertype, hoeken en schaduwen van kaarten. Een ander thema of licht/donker in Home Assistant werkt meteen, zonder herladen.
+- Nieuwe instelling onder ❓ Help → Uiterlijk: ‘Thema van Home Assistant gebruiken’ (standaard) of ‘Eigen stijl van Fooodie’. Die wordt per persoon onthouden, net als de taal. De eigen stijl van Fooodie volgt licht/donker van het apparaat.
+
+## 0.9.2.7 – opgeruimde code
+- Voor ontwikkelaars: de lange uitleg over het maaltijdplan, het leren en de barcodescanner staat nu in docs/how-it-works.md in plaats van in de code; opmerkingen die alleen de code herhaalden zijn weg. In het gebruik verandert er niets.
+
+## 0.9.2.6 – kleine fouten die de tests vonden
+- Voorraad: „komt op de lijst” blijft gemarkeerd na het herladen van de pagina.
+- 🖨 Afdrukken / 📄 PDF: een receptafbeelding die niet meer op de eerste pagina past, wordt nu op de volgende afgedrukt in plaats van weggelaten.
+- Een ingrediënt met een absurd lang getal verstoort het omrekenen van de porties niet meer; de regel blijft zoals hij is.
+- Een regel met alleen „#” in een geïmporteerde ingrediëntenlijst wordt geen lege tussenkop meer.
+- Elke regel van de app is nu door tests gedekt.
+
+## 0.9.2.5 – typecontrole
+- Voor ontwikkelaars: de code wordt nu met mypy gecontroleerd in de CI en vóór elke commit (prek); een paar gevonden ongerijmdheden zijn verholpen. In het gebruik verandert er niets.
+
+## 0.9.2.4 – duidelijkere foutafhandeling
+- Werk op de achtergrond (imports, afbeeldingen, plannen, herinneringen, spraakassistent) schrijft nu elke onverwachte fout met details naar het logboek in plaats van hem stil te negeren, en blijft draaien.
+- Foutmeldingen houden hun reden (bijv. „Mealie kon niet worden gelezen: 401 Unauthorized”, „Tv kon niet worden gestart: …”).
+- In de Home Assistant-integratie worden fouten van Home Assistant-diensten als zodanig herkend: de AI-terugval, de keuzes in de instellingen en de Mealie-controle gaan door zoals in de app.
+
+## 0.9.2.3 – geen FAQ in de stappen
+- Geïmporteerde recepten nemen de vragen en antwoorden van een pagina niet meer als stappen over (‘Waarom heet het …?’, ‘Hoe lang blijft het goed?’). Eerder opgeslagen recepten houden hun stappen; verwijder zulke stappen met ✏️ Bewerken.
+
+## 0.9.2.2 – afdrukken vanaf iPhone en iPad
+- **🖨 Afdrukken in een recept werkt in de Home Assistant-app op iPhone en iPad:** Fooodie drukt het blad zelf af op de netwerkprinter – foto, ingrediënten voor de gekozen porties, stappen met hun foto's. Lange stappen worden gesplitst zoals in de kookmodus, en boven elke stap staat wat hij nodig heeft. In kleur en dubbelzijdig als de printer het kan.
+- **Printerkeuze:** zonder ingestelde printer zoekt Fooodie in het thuisnetwerk – één gevonden wordt gebruikt en onthouden, meerdere: jij kiest, geen: een tip met de weg naar de instellingen. Je ziet altijd ‘✓ Afgedrukt’ of een duidelijke reden.
+- **📄 Opslaan als PDF** in een recept: hetzelfde blad als bestand.
+- De boodschappenlijst gebruikt dezelfde printerkeuze en drukt nooit een leeg blad af. Poort 9100 wordt alleen gebruikt als het adres hem noemt.
+
+## 0.9.2.1 – nettere uploads
+- **Geüploade en geïmporteerde recepten:** een ingrediënt dat de pagina of de scan over twee regels verdeelt, wordt weer één regel, en reclame na een gedachtestreepje verdwijnt uit de titel. Al opgeslagen recepten blijven zoals ze zijn.
+- **Lange stappen** met het halve recept worden als meerdere kortere stappen getoond (recept, kookmodus, spraak); het opgeslagen recept blijft ongewijzigd.
+- Het weekoverzicht toont „✨ AI-plan” niet meer dubbel naast een gerecht.
+
+## 0.9.2 – veiligheid en afwerking
+- **Belangrijk voor je eigen automatiseringen:** de boodschappenlijst vullen en barcodes scannen vereisen nu een API-sleutel (header `X-Api-Key`) – het Home Assistant-adres alleen bewijst niets meer. Maak onder ⚙ Instellingen → API-sleutels een sleutel met het nieuwe recht **„Alleen boodschappen”** en zie de README („Je eigen automatiseringen”). Dashboardkaarten en de zijbalk werken zoals voorheen.
+- **Apparaatsleutels:** elke browser of app krijgt precies één sleutel met de naam van het apparaat („Apparaat: iPad (App)”); een geldige sleutel blijft; een in Fooodie verwijderde sleutel wordt bij de volgende bevestiging vervangen. Wordt de browseropslag gewist, dan krijgt het apparaat een nieuwe sleutel; de oude verloopt na 90 dagen zonder gebruik (of verwijder hem onder API-sleutels).
+- **De kookmodus** houdt het scherm aan, ook als Home Assistant het dashboard herschikt (op de iPad ging het scherm uit).
+- Kaarten krijgen geen fouten meer waardoor Home Assistant apparaatsleutels in zijn log schreef; sleutels kunnen in een header mee (README).
+- Veel correcties uit een volledige test en een veiligheidscontrole: veiligere uploads, afbeeldingen, printer, zoekopdrachten en limieten; ingrediënten per stap negeren opmerkingen en kant-en-klare mengsels; duidelijkere weektips, instellingen in vier groepen, gelijke recepttegels.
+
+## 0.9.1 – boodschappenlijstje zelf afdrukken
+- **Netwerkprinter:** Fooodie drukt het boodschappenlijstje zelf af – zonder Home Assistant-script. In de installatie (🛒 Boodschappenlijst) zoekt „🔎 Printer zoeken” in het thuisnetwerk, of je typt het IP-adres van de printer; „Testpagina afdrukken” controleert het. Werkt met AirPrint/IPP-printers (PDF) en printers op poort 9100 (PostScript).
+- De knop 🖨 Afdrukken gebruikt de printer als er een is ingesteld, anders zoals vroeger het printscript.
+
+## 0.9.0.3 – foutoplossingen
+- Een scan vinkt geen losse korte items meer af („Ei” past niet meer bij „Weizenmehl”).
+- Een gescand artikel hernoemen in Einkaufsliste (HACS) vervangt het oude item in plaats van beide te laten staan.
+- **Nieuw** toont weer de nieuwste versie (versies met vier delen zoals 0.9.0.2 werden overgeslagen).
+- De instellingen tonen je takenlijsten ook als Home Assistant de vraag naar diensten niet beantwoordt.
+- Ontbrekende vertalingen toegevoegd.
+
+## 0.9.0.2 – kookmodus met je stem bedienen
+- “Volgende stap”, “een stap terug”, “herhaal de stap” en “stop met koken” bedienen nu ook de geopende kookpagina, in de app en de HACS-integratie.
+
+## 0.9.0.1 — Correctie van de releasebuild
+- Technische correctie van de releasebuild; geen zichtbare wijzigingen in de app.
+
+## 0.9.0 – ook als Home Assistant-integratie (HACS), nieuwe instellingen, allergie-welkom
+- **Ook beschikbaar als integratie via HACS** – voor Home Assistant Container en Core, waar geen apps zijn. Hetzelfde paneel, dezelfde kaart en functies; de persoon komt uit de aanmelding bij Home Assistant. Een paar dingen kan alleen de app (importbrowser, tekstherkenning zonder AI, netwerkopslag, directe poort); de instellingen zeggen dat. Gebruik de app of de integratie, niet allebei (de integratie waarschuwt als de app op dezelfde Home Assistant draait).
+- **Allergie-welkom:** de eerste keer dat iemand Fooodie opent, vraagt het één keer naar allergieën en intoleranties (veelvoorkomende met één tik). Per persoon onthouden, dus het komt niet terug op een ander apparaat; wie al allergieën heeft ingevuld, krijgt de vraag niet.
+- **Instellingen zien er overal hetzelfde uit:** een venster met vaste grootte, label links en bediening rechts, keuzelijsten in Fooodie-stijl met ondersteuning voor toetsenbord en schermlezer, −/＋-knoppen voor getallen en tijden. De tv, „tv aanzetten met” en het printscript kies je met hun naam in Home Assistant. Op brede schermen zijn alle categorieën tegelijk te zien.
+- **Wat is er nieuw:** na een update zien beheerders één keer wat er nieuw is, in hun taal. Opnieuw te openen via ⚙ Instellingen → Gereedschap → 📰 Wat is er nieuw. De README en dit logboek zijn beschikbaar in alle zes ingebouwde talen.
+- Recepten importeren en het boodschappenvoorbeeld tonen hun voortgang weer in jouw taal.
+- Geopende keuzelijsten (bijv. de receptindeling) gebruiken de kleuren van je Home Assistant-thema.
+- Intern: de API zit nu in `api.py`, gedeeld door app en integratie; de online demo kan de instellingen openen; Pillow 13 ook in de integratietests. Het gedrag verandert niet.
+
+## 0.8.2 – dashboardkaarten bevestigen hun apparaat zonder aanmeldtoken
+- De dashboardkaart stuurt het Home Assistant-aanmeldtoken van de browser niet meer mee. Ze stuurt een eenmalige willekeurige waarde (192 bit, één minuut geldig, één keer bruikbaar) mee met haar `rest_command.fooodie_post`-aanroep; Home Assistant legt vast welke aangemelde persoon die serviceaanroep deed, en Fooodie leest dat uit het `call_service`-event via zijn eigen Supervisor-verbinding. Alleen directe aanroepen van een persoon tellen (geen automatiseringen of scripts, geen bovenliggende context). Zonder het event wordt de kaart niet bevestigd – er is geen terugvaloptie. Fooodie maakt helemaal geen verbinding meer met `homeassistant:8123`, dus er is geen verbinding met een niet-gecontroleerd certificaat meer.
+- Tests: ongeveer 190 nieuwe tests voor de HTTP-endpoints (wie mag wat: bevestigd apparaat, API-sleutel, zijbalk, Home Assistant zelf), de achtergrondtaken, de importbrowser, de AI-aanbieders, PDF's/foto's lezen, de spraakassistent, vertalingen, planning, voorraad, filters, ingrediënten, gegevensmigratie, Mealie, herinneringen en de WebSocket-client voor Home Assistant. Testdekking 97,7 % van de regels en 93,5 % van de vertakkingen; de CI faalt onder 95 % / 85 %.
+- Strengere linter: ruff controleert nu ook pycodestyle-waarschuwingen, bugbear, builtins, comprehensions en bandit-regels (beveiliging); alle bevindingen opgelost (uitzonderingen worden gekoppeld met `raise … from`, geen overschaduwde builtins, kortere regels). De paar bewuste uitzonderingen staan uitgelegd in `ruff.toml`. Het gedrag verandert niet.
+- Reproduceerbare image-build: Ubuntu-pakketten uit een vaste archief-snapshot (amd64), tijdstempels uit `SOURCE_DATE_EPOCH`, geen buildsporen in de image. Een nieuwe workflow bouwt de image twee keer en controleert dat de digests gelijk zijn (docs/reproducible-build.md, met de beperkingen op aarch64). De app zelf verandert niet.
+
+## 0.8.1 – beveiligingsupdates
+- Pillow 13.0.0 (verhelpt alle bekende kwetsbaarheden in Pillow; 12.x blijft getroffen). Pillow 13 heeft Python 3.11 of nieuwer nodig, daarom wordt de app nu gebouwd op de Playwright-image voor Ubuntu 24.04 (Python 3.12) in plaats van 22.04 (Python 3.10). Playwright blijft op 1.65.3.
+
+## 0.8.0 – alles in het Engels
+- **Belangrijk: API-sleutels moeten opnieuw worden aangemaakt.** API- en apparaatsleutels worden nu opgeslagen als PBKDF2-hashes (200 000 iteraties, app-brede willekeurige pepper in `/data/key_pepper`) in plaats van SHA-256. Oude hashes zijn niet om te zetten: bestaande API-sleutels zijn gemarkeerd als „ongeldig sinds 0.8.0, maak opnieuw aan” (een beheerder maakt nieuwe aan via ⚙ Instellingen → Gereedschap → API-sleutels en verwijdert de oude items); dashboardkaarten krijgen via de aanmelding bij Home Assistant automatisch een nieuwe apparaatsleutel.
+- Code, opmerkingen, bestandsnamen, databasetabellen en -kolommen, namen van instellingen, API-paden en JSON-velden zijn nu Engels (bijv. `essen.py` -> `server.py`, `karte.js` -> `card.js`, `rezepte` -> `recipes`, `waehler` -> `voters`, `/api/rezept/<id>` -> `/api/recipe/<id>`).
+- Bestaande gegevens worden bij de eerste start overgezet: de database (er blijft een kopie als `/data/fooodie.db.before-0.8.0`; er wordt niets verwijderd), de instellingen (ook oude namen uit de Supervisor-opties), afbeeldingen, vertalingen, de versleutelingssleutel, de zinnen van de spraakassistent en de back-ups op de netwerkopslag. Dashboardkaarten houden hun configuratie (`groesse`, `tage` …) en apparaten blijven bevestigd.
+- `rest_command`: de variabelen heten nu `path` en `data` (README). De oude namen `pfad` en `daten` blijven werken – de kaart en de spraakassistent sturen allebei mee.
+- De automatisering van de spraakassistent wordt bij elke start opnieuw geschreven zolang de spraakassistent aan staat.
+- Scripts en automatiseringen met de oude API-paden voor barcodes, de boodschappenlijst en de bulkimport blijven werken.
+- Weekdagen worden opgeslagen als Mon … Sun.
+
+## 0.7.0 – AI-aanbieders, eigen afbeeldingsserver, instellingen alleen in de app, beveiliging
+- Spraakassistent (Instellingen → Taal → Spraakassistent): Fooodie maakt zelf de automatisering „Fooodie – voice assistant” aan in Home Assistant en antwoordt in de taal die je spreekt – Engels, Duits, Spaans, Frans, Nederlands en Italiaans ingebouwd; voor door AI vertaalde talen schrijft de AI de zinnen en dagwoorden (gecontroleerd voor gebruik). „Wat eten we vandaag/vrijdag?”, „Lees het maaltijdplan voor”, „Wat heb ik nodig voor lasagne?”, koken met je stem („start de kookmodus”, „volgende stap”, „stap terug”, „herhaal de stap”), „Zet de ingrediënten voor morgen op de boodschappenlijst”, „Hebben we nog rijst?”, „Plan lasagne voor zaterdag”, „Vrijdag wil ik iets anders”, „Ik stem voor/tegen …”. Een speaker telt als het huishouden (mag voorstellen, ruilen en de boodschappenlijst vullen, stemt nooit); stemmen alleen als Home Assistant de persoon kent. Fooodie leest de persoon uit de eigen run van de automatisering en beantwoordt alleen verzoeken die uit een echte run komen.
+- Dashboardkaarten bevestigen het apparaat zelf met de aanmelding bij Home Assistant (Home Assistant vertelt Fooodie van wie de aanmelding is; die wordt niet opgeslagen, mislukte pogingen worden afgeremd) – niemand hoeft eerst de zijbalk te openen.
+- 🌐 Een recept vertalen naar jouw taal (recepteditor; geïmporteerde of getoonde recepten in een andere taal bieden het aan). De AI vult titel, ingrediënten en stappen in; er wordt niets opgeslagen tot je op Opslaan tikt. Hoeveelheden en aantal regels moeten gelijk blijven.
+- De taalknop toont de huidige taal en opent een lijst met alle talen.
+- Instellingen staan alleen nog in Fooodie (⚙), niet meer dubbel in Home Assistant (Apps → Fooodie → Configuratie). Bij de eerste start worden alle eerdere waarden (ook sleutels) overgenomen.
+- AI-aanbieders als lijst: Ollama, Google Gemini, Anthropic Claude, OpenAI en elke met OpenAI compatibele dienst (OpenRouter, LM Studio, LocalAI …), elk met adres/model/sleutel; de volgorde is de volgorde waarin ze gevraagd worden. Sleutels worden nooit meer getoond. De al in Home Assistant ingestelde AI staat erbij met een hint welke er gevonden zijn.
+- AI-afbeeldingen: afbeeldings-AI in Home Assistant, een AI-aanbieder (OpenAI, Gemini), je eigen afbeeldingsserver (Automatic1111/Forge, Fooocus-API of compatibel met OpenAI) of de gratis dienst Pollinations.
+- Stemmen, beoordelen en voorstellen vanaf een dashboardkaart alleen als bevestigde persoon (Fooodie één keer in de zijbalk openen bevestigt het apparaat). Vaste dagen kunnen alleen beheerders verschuiven. De importbrowser draait zonder rootrechten in een eigen proces. CORS alleen voor de eigen Home Assistant, groottegrenzen vóór het lezen, uploads na de import verwijderd, recepttitels van het web zonder links in meldingen, barcodebibliotheek met integriteitscontrole.
+- Wijzigingen alleen als bevestigde persoon (zijbalk, API-sleutel of bevestigd apparaat) – een meegestuurde naam telt nergens meer. Zonder persoon mag Home Assistant alleen de boodschappenlijst vullen/sorteren en barcodes boeken (automatiseringen). Met „alleen geregistreerden” tonen dashboardkaarten op niet-bevestigde apparaten alleen het plan en de stemming. De zijbalk staat nu open voor alle gebruikers (de instellingen blijven bij de beheerders van Home Assistant), zodat iedereen zijn apparaat kan bevestigen. API-sleutels handelen alleen als de persoon die ze aanmaakt.
+- Importeren en afbeeldingen: elke doorverwijzing wordt gecontroleerd en alleen het gecontroleerde adres wordt verbonden (niets in het thuisnetwerk, ook niet via een omgeleide naam), geen WebSockets in de importbrowser, afbeeldingen op verkleinde grootte gedecodeerd, PDF's begrensd en alle tijdelijke bestanden verwijderd. Op de directe poort alleen eigen servernamen en JSON van de eigen pagina.
+- Grenzen tegen overbelasting: hoeveelheden, datums, lijstlengtes, gelijktijdige grote uploads, wachtende uploads; Mealie alleen op zijn eigen server.
+- De vertaling loopt in kleinere porties en gebruikt eerst de AI in Home Assistant.
+- Spaans, Frans, Nederlands en Italiaans zijn ingebouwd (sprachen/*.json, werken zonder AI; ze gaan vóór een AI-run, correcties in de vertaaleditor komen daar bovenop). De taalinstelling biedt ze direct aan.
+- Elke vertaling wordt gecontroleerd (plaatshouders en emoji behouden, niets meer in het Engels, juist schrift, informele aanspreekvorm, regeleinden, lengte): een AI-run neemt alleen teksten die slagen en vraagt de rest nog eens; de vertaaleditor toont de hints met een filter en „✨ Gemarkeerde teksten opnieuw vertalen”. Hulpmiddel voor de ingebouwde talen: `werkzeuge/sprachen.py` (controleren, gaten vullen met een AI of met de hand), draait ook op GitHub bij elke push.
+- Boodschappenlijst in het Spaans, Frans, Nederlands en Italiaans: ingrediënten, eenheden („2 cucharadas”, „3 gousses”, „1 blik”, „2 spicchi”) en meervouden worden begrepen en opgeteld; eenheden, verpakkingen en afdelingen worden in die taal geschreven (eerder kwamen ze er in het Engels uit). Regels in een andere taal herschrijft de AI naar de taal van de lijst.
+- Herinneringstekst verbeterd: „1 dish” / „3 dishes” (er stond „dishen”).
+- Overgebleven Duits verbeterd: weekdagnamen en „zweimal Fleisch” in planhints, „zuletzt” op receptkaarten; de filterchips wisselen meteen van taal.
+- Vertalingen: spaties en regeleinden aan de randen blijven behouden (geen aan elkaar geplakte woorden meer), de AI gebruikt altijd de informele vorm en dezelfde kernbegrippen (één keer vertaald en aan elke portie meegegeven); „🔄 Alles opnieuw vertalen” houdt met de hand bewerkte teksten.
+- AI in Home Assistant: een korte overbelasting of een limiet per minuut pauzeert haar één minuut (niet een uur); dringende taken wachten erop in plaats van terug te vallen op een traag lokaal model.
+- Pagina's die blokkeren met HTTP 402 (bijv. Allrecipes) zeggen dat nu in plaats van „pagina niet gevonden”.
+
+## 0.6.0 – inrichting, talen, internationale boodschappenlijst
+- Eerste start: een begeleide inrichting voor beheerders van Home Assistant – personen (uit Home Assistant), AI (met test), boodschappenlijst (elke takenlijst), recepten (Mealie, bladwijzer), netwerkopslag, taal. Opnieuw te starten via Instellingen → Gereedschap.
+- Instellingen in categorieën (Personen, Planning, Stemmen, Herinneringen, Boodschappen, AI, Importeren, Taal, Opslag & beveiliging, Gereedschap), meteen opgeslagen. Alleen beheerders van Home Assistant kunnen ze openen (gecontroleerd bij Home Assistant).
+- Elke taal: de gekoppelde AI vertaalt Fooodie naar de taal van Home Assistant; een ingebouwde editor verbetert losse teksten (blijven behouden bij opnieuw vertalen). De EN/DE-knop loopt ook door vertaalde talen.
+- De boodschappenlijst begrijpt Engels: eenheden (lb, oz, tbsp, tsp, cup, clove, can, tin, bunch …), meervouden, synoniemen (cilantro = coriander, beef mince = ground beef …), Engelse namen en afdelingen, „1 can chopped tomatoes (400 g each)”. Regels in andere talen herschrijft de AI één keer en daarna worden ze opgeteld.
+- De bladwijzer is verhuisd van het importvenster naar Instellingen → Importeren en de inrichting.
+- Een lege receptenlijst toont een welkom in plaats van „Niets gevonden”; zoeken op het web biedt Engelse receptensites aan in plaats van Duitse winkels.
+
+## 0.5.0 – activiteiten, AI-afbeeldingen, nieuw logo
+- Activiteiten: dagen zonder koken zoals „🍲 Restjes” en „🍽️ Uit eten” zijn ingebouwd. Te wijzigen en uit te breiden in de instellingen (naam, pictogram), met hoe vaak de AI ze mag plannen (nooit, ongeveer eens per maand, om de 2 weken, 1–3 keer per week) en toegestane weekdagen. Het AI-plan verdeelt ze, nooit twee achter elkaar; bij voorstellen zijn ze één tik weg. Bestaande recepten met de naam „Leftovers”/„Reste” worden overgenomen. Activiteiten komen nooit op de boodschappenlijst.
+- ✨ AI-afbeelding met één klik voor recepten zonder foto: via een AI in Home Assistant die afbeeldingen kan maken of de gratis dienst Pollinations (krijgt alleen de naam van het gerecht en de hoofdingrediënten). Instellingen → Functies → AI-afbeeldingen.
+- Nieuw logo en app-pictogram.
+- Ontwerp: statuschips op de foto beter leesbaar, importlinkveld zonder afgekapte hint, pijlen met label, grotere aanraakvlakken op de telefoon.
+
+## 0.4.0 – eenvoudigere instellingen
+- Telefoons voor herinneringen: de telefoons met de Home Assistant-app worden opgesomd; kies gewoon voor elke telefoon een persoon.
+- „Opslag uitbesteden” (eerder NAS): kies uit een lijst een netwerkopslag die in Home Assistant is ingesteld.
+- AI-gedeelte: adres en model van Ollama (uit een lijst gekozen zodra Ollama antwoordt), sleutels van Gemini en Claude (nooit meer getoond) en „AI uit Home Assistant”: kies een in HA ingestelde AI (Google, OpenAI, Claude, Ollama …) – Fooodie gebruikt die via HA en ziet de sleutels nooit.
+- Een recept schrijven: één veld per ingrediënt (Enter voegt het volgende toe, ✕ verwijdert, meerdere geplakte regels worden gesplitst); hints voor de stappen.
+- Importeren van pagina's zonder receptgegevens: advertenties, veelgestelde vragen, winkelopmerkingen, links naar andere recepten en verhalen worden niet meer als stappen overgenomen.
+
+## 0.3.1
+- „Vandaag” in de grote kaart en het dagpaneel stond verticaal – verholpen, breed en op de telefoon.
+
+## 0.3.0 – overstappen van Mealie
+- Instellingen → „Overstappen van Mealie”: kopieert alle recepten (ingrediënten, stappen, porties, tijd, afbeelding, bron) in één keer. Met de Mealie-integratie in Home Assistant hoeft er niets ingevuld te worden; anders het adres van Mealie en een API-token (alleen voor deze run gebruikt, nooit opgeslagen). Opnieuw uitvoeren slaat al gekopieerde recepten over; Mealie blijft ongewijzigd.
+
+## 0.2.0 – Fooodie
+- De app heet nu **Fooodie** (slug `fooodie`, kaart `custom:fooodie-card`).
+- EN/DE-knop in de werkbalk: wisselt meteen van taal, zonder opslaan of herladen; per persoon onthouden. De taaloptie in de instellingen geldt ook meteen.
+
+## 0.1.2 – menu's
+- Plan een heel menu per dag: „＋ Voorgerecht”, „＋ Bijgerecht”, „＋ Nagerecht” onder het gerecht – een recept (passende eerst) of vrije tekst („rijst”). Eén voorgerecht en één nagerecht per dag, bijgerechten zoveel je wilt; klein getoond in de weeklijst.
+- De boodschappenlijst bevat de ingrediënten van de gangen; later toegevoegde gangen komen er de volgende keer alsnog op.
+- Beheerknoppen verschijnen alleen in de zijbalk (beheeracties hebben een gecontroleerde persoon nodig).
+
+## 0.1.1 – beveiligingsverbeteringen
+- Beheeracties alleen met een gecontroleerde persoon (zijbalk via Ingress of een API-sleutel); een naam die de dashboardkaart meestuurt, is niet genoeg.
+- Importbrowser: actuele Chromium (Playwright 1.65.2), geen toegang tot adressen in het lokale netwerk, geen inloggegevens in zijn omgeving. Afbeeldingen alleen van openbare http(s)-adressen, hoogstens 15 MB / 40 megapixel.
+- Grenzen tegen denial of service: hoogstens 31 dagen per plan/AI-plan/stemming/boodschappenronde, groottegrenzen voor recepten, snellere stappenvergelijking, groottegrens voor verzoeken, hoogstens 3 boodschappenvoorbeelden tegelijk; vastgelopen imports worden na een herstart niet opnieuw geprobeerd.
+- Typecontroles bij het opslaan van recepten, tijdelijke PDF-afbeeldingen verwijderd, interne bestandsmarkering in de recepttekst geweigerd.
+
+## 0.1.0
+- Eerste openbare versie: standaard Engels, Duits te kiezen (volgt de taal van de Home Assistant-gebruiker).
+- Maaltijdplan met stemmen, AI-plan met afwisselingsregels, recepten importeren (link, tekst, foto/PDF, bladwijzer), kookmodus, boodschappenlijst, optionele voorraad met barcodescan, beoordelingen, versleutelde allergieën/voorkeuren, herinneringen.
