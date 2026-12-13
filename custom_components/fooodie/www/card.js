@@ -348,12 +348,13 @@ const FOOODIE_DE = {
 "pcs": "Stück",
 "preselected": "vorausgewählt",
 "read only": "nur lesen",
+"never": "nie",
 "set by hand": "von Hand gesetzt",
 "so far: {0}": "bisher: {0}",
 "stays as planned": "bleibt wie geplant",
 "still free": "noch frei",
 "swap with: {0}": "tauschen mit: {0}",
-"to http://<home-assistant>:<port>/api/… – “full” acts as the chosen person (plan, vote), “read only” may only query.": "an http://<home-assistant>:<port>/api/… – „voll“ handelt als die gewählte Person (planen, abstimmen), „nur lesen“ darf nur abfragen.",
+"to http://<hostname>:8098/api/… from Home Assistant (e.g. a rest_command; the hostname, like a1b2c3d4-fooodie, is on the app's Info page). Other computers need the direct port switched on (see the documentation). “full” acts as the chosen person (plan, vote), “read only” may only query.": "an http://<hostname>:8098/api/… aus Home Assistant (z. B. ein rest_command; den Hostnamen, etwa a1b2c3d4-fooodie, zeigt die Info-Seite der App). Andere Computer brauchen den eingeschalteten direkten Port (siehe Dokumentation). „voll“ handelt als die gewählte Person (planen, abstimmen), „nur lesen“ darf nur abfragen.",
 "today": "heute",
 "tomorrow": "morgen",
 "waiting for ": "wartet auf ",
@@ -744,7 +745,11 @@ class AppleFooodieCard extends HTMLElement {
       try {
         return await this._fetchApi(ingress, path, data);
       } catch (e) {
-        if (e.status !== 401 || again) throw e;
+        // 502/503/504: the proxy did not reach the app (it restarts, or the route is stale) – a read is asked once more
+        // after a short pause, on a checked route; a write is never repeated, its outcome is unknown
+        const gateway = !post && [502, 503, 504].includes(e.status);
+        if ((e.status !== 401 && !gateway) || again) throw e;
+        if (gateway) await new Promise((ok) => setTimeout(ok, 2000));
         _ingressState().session = null;              // the session lapsed (the Supervisor drops unused ones): a new one –
         await this._ingressBase(true);               // or, if that fails, the REST command once
         return this._api(path, data, "ingress");     // "ingress": no second Ingress try, the REST repairs stay possible
@@ -4694,7 +4699,7 @@ AppleFooodieCard.prototype._filterTags = function (r) {
 AppleFooodieCard.prototype._f_key = async function () {
   const f = this._window(T("API keys"));
   f.append(this._el("div", "small", T("For shortcuts, scripts or other programs. Send the key in the header: “X-Api-Key: …” ")
-    + T("to http://<home-assistant>:<port>/api/… – “full” acts as the chosen person (plan, vote), “read only” may only query.")
+    + T("to http://<hostname>:8098/api/… from Home Assistant (e.g. a rest_command; the hostname, like a1b2c3d4-fooodie, is on the app's Info page). Other computers need the direct port switched on (see the documentation). “full” acts as the chosen person (plan, vote), “read only” may only query.")
     + " " + T("“Shopping only” may just fill the shopping list and scan barcodes – the right one for automations. Never put a key into an address or the data.")));
   const items = this._el("div", "list"); f.append(items);
   const fresh = this._el("div", "key-new");
@@ -4705,7 +4710,7 @@ AppleFooodieCard.prototype._f_key = async function () {
     for (const k of r.key) {
       const z = this._el("div", "line");
       const tx = this._el("div", "text");
-      const when = (t) => (t ? new Date(t * 1000).toLocaleDateString(fooodieLocale()) : "never");
+      const when = (t) => (t ? new Date(t * 1000).toLocaleDateString(fooodieLocale()) : T("never"));
       tx.append(this._el("div", "v-name", k.name), this._el("div", "meta",
         T`${k.permission === "full" ? T`full, as ${this._before(k.who)}` : k.permission === "shopping" ? T`shopping only, as ${this._before(k.who)}`
           : k.permission === "person" ? T`device of ${this._before(k.who)}` : T("read only")} · created ${when(k.created)} · last used ${when(k.last_used)}`));
