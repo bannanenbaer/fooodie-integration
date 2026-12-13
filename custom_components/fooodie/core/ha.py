@@ -162,22 +162,32 @@ def _name_matches(entry, name):
     entry, name = (entry or "").strip().casefold(), (name or "").casefold()
     if not entry or not name:
         return False
-    if " " in entry:
+    if re.search(r"\W", entry):          # several words or "Coca-Cola": the whole entry, not one token
         return re.search(r"(?<!\w)" + re.escape(entry) + r"(?!\w)", name) is not None
     return any(w == entry or (len(entry) >= 4 and w.endswith(entry)) for w in re.findall(r"\w+", name))
 
 
 def shopping_rename(entity, old, new):
     """Only for the Einkaufsliste integration: its entries are changed by name, so a renamed entry is ticked off
-    and the new name added (the HA to-do lists are rewritten as a whole by shopping_list_new)."""
-    for item in external_items():
-        if external_label(item) == old or str(item.get("name") or "").strip() == old:
-            data = {"name": item["name"]}
-            if item.get("store"):
-                data["store"] = item["store"]
-            call_service(EINKAUFSLISTE, "check_item", data)
-            break
+    and the new name added (the HA to-do lists are rewritten as a whole by shopping_list_new). The new entry comes
+    first: if adding fails, the old one stays open."""
+    if old == new:
+        return
+    found = next((item for item in external_items()
+                  if external_label(item) == old or str(item.get("name") or "").strip() == old), None)
     call_service(EINKAUFSLISTE, "add_item", {"name": new, "added_by": "Fooodie"})
+    # the same name (“1 l Milch” -> “Milch”) and nothing else that tells them apart: the Einkaufsliste merges the new entry
+    # into the old one (same name, note, for whom and store) – ticking off by name would close the renamed entry, so the
+    # old one stays (it now is the new one). With a note, a person or a store it adds a second entry: the old one closes.
+    if found is None:
+        return
+    merged = (str(found["name"]).strip().casefold() == new.strip().casefold()
+              and not any(found.get(k) for k in ("note", "for_whom", "store")))
+    if not merged:
+        data = {"name": found["name"]}
+        if found.get("store"):
+            data["store"] = found["store"]
+        call_service(EINKAUFSLISTE, "check_item", data)
 
 
 def shopping_tick_off(entity, ingredient, name=None):

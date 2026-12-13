@@ -32,10 +32,130 @@ class Internal(ValueError):
     """Target is in the local network, is not http(s) or cannot be resolved."""
 
 
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")          # a NAT64 gateway forwards to the IPv4 address in the last 32 bits
+_REFUSED = (ipaddress.ip_network("fec0::/10"),          # site-local: obsolete, but still routed inside some networks
+            ipaddress.ip_network("::/96"),              # IPv4-compatible: a tunnel to the IPv4 address inside
+            ipaddress.ip_network("2002::/16"))          # 6to4: the packet goes to whatever relay routes it – the IPv4
+            # address inside says nothing about where it really ends up, so no public 6to4 address is trusted either
+_own: set = set()
+_own_at = 0.0
+_own_lock = threading.Lock()       # two lookups at once: the second adds to the first, never stores over it
+_own_job: "_Lookup | None" = None                 # the latest lookup
+_own_job_at = 0.0
+_own_naming: "_Lookup | None" = None              # the lookup that asks DNS for the machine's name
+OWN_S = 300                        # looked up again after this long: an address the machine got later counts too
+OWN_WAIT = 2.0                     # longest a check waits for a lookup
+IF_INET6 = "/proc/net/if_inet6"
+FIB_TRIE = "/proc/net/fib_trie"            # Linux: every IPv4 address of the interfaces (“/32 host LOCAL”)
+
+
+def _add(found, at=None):
+    """Addresses found by a lookup, added to _own – never replacing it: a lookup that finds only part must not drop an
+    address the machine still has. A new set: a check running meanwhile keeps a whole one. at: when the lookup that
+    makes the list complete began – the list counts as of then (a late answer must not make an older reading look
+    new); also for a lookup that found nothing (with nothing known at all, `not _own` still asks at once)."""
+    global _own, _own_at
+    found_now = set()
+    for a in found:
+        try:
+            found_now.add(str(ipaddress.ip_address(str(a).split("%")[0])))
+        except ValueError:                              # a line of the interface list that is no address
+            pass
+    with _own_lock:
+        _own = _own | found_now
+        if at is not None:
+            _own_at = max(_own_at, at)
+
+
+def _discover(quick, name):
+    """One lookup of the machine's own addresses. First what cannot hang – the address each family leaves by (a UDP
+    connect sends nothing) and every IPv4 and IPv6 address of the interfaces (Linux) – then quick is set; then, if name,
+    the addresses of the machine's name, which can hang in DNS for a long time and add only what a host without these
+    lists has."""
+    began = time.monotonic()
+    found = set()
+    for family, probe in ((socket.AF_INET, "192.0.2.1"), (socket.AF_INET6, "2001:db8::1")):   # documentation addresses
+        try:
+            with socket.socket(family, socket.SOCK_DGRAM) as s:
+                s.connect((probe, 9))
+                found.add(s.getsockname()[0])
+        except OSError:
+            pass
+    lists = 0                                        # interface lists read: without both, the name lookup is needed
+    try:
+        with open(IF_INET6, encoding="ascii", errors="replace") as f:                 # 32 hex digits, then index, prefix, scope, flags, name
+            found.update(":".join(x[0][i:i + 4] for i in range(0, 32, 4)) for x in (z.split() for z in f) if x)
+        lists += 1
+    except OSError:
+        pass
+    try:
+        with open(FIB_TRIE, encoding="ascii", errors="replace") as f:
+            last = None
+            for line in f:                               # “|-- 192.0.2.7” then “/32 host LOCAL”: an own address
+                words = line.replace("|--", " ").split()
+                if len(words) == 1:
+                    last = words[0]
+                elif last and words[:3] == ["/32", "host", "LOCAL"]:
+                    found.add(last)
+        lists += 1
+    except OSError:
+        pass
+    _add(found, began if lists == 2 else None)       # without both lists the probes are not the whole picture
+    if lists == 2:
+        quick.set()                                  # the interfaces are known: checks go on
+    if name:
+        try:
+            named = socket.gethostbyname_ex(socket.gethostname())[2]
+        except (OSError, UnicodeError):
+            named = []
+        _add(named, began if lists < 2 else None)   # without both lists the name completes it – as of when it began
+        quick.set()                                  # without interface lists: only once the name has answered
+
+
+def _own_addresses():
+    """The addresses of this machine itself (a public one too, IPv4 and IPv6): a page must not reach the app through
+    them. Looked up again every OWN_S seconds, and what is new is added (an address the machine got later); nothing
+    known is dropped. The lookup runs on its own thread, and a check waits at most OWN_WAIT seconds for its quick part
+    (interfaces and outgoing addresses); until that part is done, nothing counts as known – every address is internal.
+    The name lookup runs after it and adds what it finds whenever it answers; while one hangs, later lookups skip it, so
+    a hanging DNS answer neither holds a check nor keeps the list from being refreshed."""
+    global _own_job, _own_job_at, _own_naming
+    if _own and time.monotonic() - _own_at < OWN_S:
+        return _own
+    with _own_lock:
+        job = _own_job
+        # a new lookup unless one is under way: its quick part not done yet, and not longer than OWN_WAIT ago (a name
+        # lookup that hangs without interface lists would otherwise block every later one)
+        if job is None or job.quick.is_set() or not job.is_alive() or time.monotonic() - _own_job_at > OWN_WAIT:
+            job = _own_job = _Lookup(_own_naming is None or not _own_naming.is_alive())
+            _own_job_at = time.monotonic()
+            if job.name_lookup:
+                _own_naming = job
+            job.start()
+    done = job.quick.wait(max(0.0, _own_job_at + OWN_WAIT - time.monotonic()))
+    return _own if done else set()
+
+
+class _Lookup(threading.Thread):
+    """One lookup of the machine's own addresses (_discover); quick is set once checks may go on."""
+    def __init__(self, name_lookup):
+        self.quick, self.name_lookup = threading.Event(), name_lookup
+        super().__init__(target=_discover, args=(self.quick, name_lookup), name="own-addresses", daemon=True)
+
+
 def _ip_internal(a):
     ip = ipaddress.ip_address(str(a).split("%")[0])
-    if ip.version == 6 and ip.ipv4_mapped:
-        ip = ip.ipv4_mapped
+    own = _own_addresses()
+    if not own or str(ip) in own:
+        return True                                     # unknown own addresses: refuse rather than reach the machine itself
+    if ip.version == 6:
+        if any(ip in n for n in _REFUSED):
+            return True
+        inner = ip.ipv4_mapped or (ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF) if ip in _NAT64 else None)
+        if inner is not None:                           # the IPv4 address the packet really goes to (F20)
+            ip = inner
+    if str(ip) in own:
+        return True                                     # an own IPv4 address inside a tunnel address
     # only addresses reachable worldwide: no private network, loopback, link-local, CGNAT/Tailscale (100.64/10), reserved …
     return not ip.is_global or ip.is_multicast
 
@@ -83,24 +203,53 @@ def internal(url):
         return True
 
 
+TRY_ADDRESSES = 4               # a name with IPv6 and IPv4: one family may be unreachable here – the next is tried
+
+
+def _open(ips, port, timeout, end=None):
+    """A connection to the first checked address that answers (at most TRY_ADDRESSES, none after end)."""
+    error: OSError = OSError("no address")
+    for ip in ([ips] if isinstance(ips, str) else list(ips))[:TRY_ADDRESSES]:
+        if end is not None and time.monotonic() >= end:
+            raise TimeoutError("request took too long")
+        try:
+            return socket.create_connection((ip, port), timeout if end is None else max(0.5, min(timeout, end - time.monotonic())))
+        except OSError as e:
+            error = e
+    raise error
+
+
 class _FixedHTTP(http.client.HTTPConnection):
-    def __init__(self, host, ip, **kw):
+    def __init__(self, host, ip, end=None, **kw):
         super().__init__(host, **kw)
-        self._ip = ip
+        self._ip, self._end = ip, end
 
     def connect(self):
-        self.sock = socket.create_connection((self._ip, self.port), self.timeout)
+        self.sock = _open(self._ip, self.port, self.timeout, self._end)
+        _in_time(self._end)
+
+
+def _in_time(end):
+    """A connection that only came about after the deadline is not used: the request's watchdog has already run
+    while there was no socket to cut, so nothing would end a slow answer any more."""
+    if end is not None and time.monotonic() >= end:
+        raise TimeoutError("request took too long")
 
 
 class _FixedHTTPS(http.client.HTTPSConnection):
-    def __init__(self, host, ip, **kw):
+    def __init__(self, host, ip, end=None, **kw):
         super().__init__(host, context=ssl.create_default_context(), **kw)
-        self._ip = ip
+        self._ip, self._end = ip, end
 
     def connect(self):
-        raw = socket.create_connection((self._ip, self.port), self.timeout)
-        # certificate for the name, not the address
-        self.sock = self._context.wrap_socket(raw, server_hostname=self.host)  # type: ignore[attr-defined]  # private stdlib attribute, missing in typeshed
+        raw = _open(self._ip, self.port, self.timeout, self._end)
+        # certificate for the name, not the address. The TLS socket is the connection's own before its handshake
+        # starts: the request's watchdog (_cut) can break off a handshake that stalls past the deadline
+        self.sock = self._context.wrap_socket(raw, server_hostname=self.host,  # type: ignore[attr-defined]  # private stdlib attribute, missing in typeshed
+                                              do_handshake_on_connect=False)
+        _in_time(self._end)
+        self.sock.do_handshake()
+        _in_time(self._end)
 
 
 def _cut(c):
@@ -112,23 +261,30 @@ def _cut(c):
         pass
 
 
-def request(url, header=None, timeout=20, max_bytes=10 * 1024 * 1024, method="GET", data=None, deadline=None):
+def request(url, header=None, timeout=20, max_bytes=10 * 1024 * 1024, method="GET", data=None, deadline=None, until=None):
     """A single request without redirect, bound firmly to the checked address. -> (status, headers, bytes)
     timeout applies to every single read; deadline (default 3 × timeout, at least 60 s) to the whole request –
-    a server that drips one byte every few seconds must not hold an import worker for ever."""
+    a server that drips one byte every few seconds must not hold an import worker for ever. until: an absolute end
+    (time.monotonic()) that the name lookup counts against too – what is left after it bounds connection and answer."""
     u = urllib.parse.urlsplit(str(url))
     if u.scheme not in ("http", "https") or not u.hostname:
         raise Internal(url)
-    ip = resolve(u.hostname)[0]
+    end = time.monotonic() + (deadline or max(60, 3 * (timeout or 20)))
+    if until is not None:
+        end = min(end, until)
+    ips = resolve(u.hostname)                     # every address is checked; tried in order until one answers
+    total = end - time.monotonic()
+    if total <= 0:
+        raise TimeoutError("request took too long")
     kind = _FixedHTTPS if u.scheme == "https" else _FixedHTTP
-    c = kind(u.hostname, ip, port=u.port or (443 if u.scheme == "https" else 80), timeout=timeout)
-    total = deadline or max(60, 3 * (timeout or 20))
-    end = time.monotonic() + total
+    c = kind(u.hostname, ips, end=end, port=u.port or (443 if u.scheme == "https" else 80), timeout=min(timeout or 20, max(0.5, total)))
     watch = threading.Timer(total, _cut, (c,))
     watch.daemon = True
     watch.start()
     try:
-        c.request(method, (u.path or "/") + ("?" + u.query if u.query else ""), body=data,
+        # an empty query (“/r?”) is sent as it is: urlsplit keeps no trace of the “?”, the server may tell them apart
+        empty_query = not u.query and str(url).split("#", 1)[0].endswith("?")
+        c.request(method, (u.path or "/") + ("?" + u.query if u.query or empty_query else ""), body=data,
                   headers={"User-Agent": UA, "Accept": "*/*", **(header or {})})
         r = c.getresponse()
         parts, size = [], 0
@@ -154,10 +310,19 @@ def request(url, header=None, timeout=20, max_bytes=10 * 1024 * 1024, method="GE
         c.close()
 
 
-def fetch(url, header=None, timeout=20, max_bytes=10 * 1024 * 1024, redirects=5):
-    """GET with a check of every hop (also redirects). -> (bytes, content_type, end_url). Errors: Internal, HTTPError …"""
+def fetch(url, header=None, timeout=20, max_bytes=10 * 1024 * 1024, redirects=5, until=None):
+    """GET with a check of every hop (also redirects). -> (bytes, content_type, end_url). Errors: Internal, HTTPError …
+    One deadline for all hops together (3 × timeout, at least 60 s), and never later than `until` (time.monotonic()
+    value: the end of a whole import) – a server that redirects slowly from hop to hop gets no fresh time per hop."""
+    end = time.monotonic() + max(60, 3 * (timeout or 20))
+    if until is not None:
+        end = min(end, until)
     for _ in range(redirects + 1):
-        status, abbr, content = request(url, header, timeout, max_bytes)
+        left = end - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("request took too long")
+        # the connection too: never longer than the time left (the watchdog cannot cut a socket not yet open)
+        status, abbr, content = request(url, header, min(timeout or 20, max(1.0, left)), max_bytes, until=end)
         k = {a.lower(): b for a, b in abbr}
         if status in (301, 302, 303, 307, 308):
             if not k.get("location"):

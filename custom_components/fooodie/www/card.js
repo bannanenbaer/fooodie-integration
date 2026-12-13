@@ -374,6 +374,7 @@ const FOOODIE_DE = {
 "{0} {1} selected – tap “Import”": "{0} {1} gewählt – „Importieren“ tippen",
 "{0} · created {1} · last used {2}": "{0} · angelegt {1} · zuletzt benutzt {2}",
 "– nothing entered –": "– nichts eingetragen –",
+"not readable – please remove and enter again": "nicht lesbar – bitte entfernen und neu eintragen",
 "– with “AI: suggest a dish” the AI looks for something for exactly that day. With “Send for vote” everyone gets a phone notification and votes by swiping (right 👍, left 👎, up ⭐). On a PC you move a dish by dragging it to another day, otherwise use “📅 Move to another day” inside the day.": "– mit „KI: Gericht vorschlagen“ sucht die KI etwas für genau diesen Tag. Mit „Zur Abstimmung“ bekommen alle eine Nachricht aufs Handy und stimmen per Wischen ab (rechts 👍, links 👎, hoch ⭐). Ein Gericht verschiebst du am PC durch Ziehen auf einen anderen Tag, sonst im Tag über „📅 Auf anderen Tag verschieben“.",
 "“AI plan” fills free days (no meat or the same side dish twice in a row). Tap a day to suggest something yourself ": "„KI-Plan“ füllt freie Tage (kein Fleisch oder dieselbe Beilage zweimal hintereinander). Einen Tag antippen, um selbst etwas vorzuschlagen ",
 "“{0}” deleted": "„{0}“ gelöscht",
@@ -384,6 +385,7 @@ const FOOODIE_DE = {
 "‹ Back": "‹ Zurück",
 "← Dishes": "← Gerichte",
 "⏰ Time's up!": "⏰ Zeit ist um!",
+"Timer for step {0} – tap to stop": "Timer für Schritt {0} – antippen zum Stoppen",
 "⏳ reading": "⏳ wird gelesen",
 "⏳ still open – missing {0}": "⏳ noch offen – es fehlen {0}",
 "⏳ waiting": "⏳ wartet",
@@ -445,6 +447,7 @@ Object.assign(FOOODIE_DE, {"“Shopping only” may just fill the shopping list 
 Object.assign(FOOODIE_DE, {" (new: {0})": " (neu: {0})", " min": " Min.", " · no source": " · ohne Quelle", " · {0} packages": " · {0} Packungen", " ⚠ your allergy": " ⚠ deine Allergie", " ⭐ must-have": " ⭐ unbedingt", "+1 month": "+1 Monat", "+1 year": "+1 Jahr", "+3 months": "+3 Monate", "Add to stock": "Einbuchen", "Allergy": "Allergie", "Always": "Immer", "Any": "Egal", "Best before": "Haltbar bis", "Code copied": "Code kopiert", "Collapse": "Zuklappen", "Cooked often": "Oft gekocht", "Copy": "Kopieren", "Copy code": "Code kopieren", "Cost: ": "Kosten: ", "Deducted: ": "Abgezogen: ", "Done!": "Geschafft!", "Easy": "Einfach", "Effort: ": "Aufwand: ", "Enjoy your meal! 🍽": "Guten Appetit! 🍽", "Full": "Voll", "Google": "Chefkoch", "How was it?": "Wie war's?", "Import": "Importieren", "Import again anyway": "Trotzdem neu importieren", "Ingredient": "Ist", "Keep": "Behalten", "Leave free": "Frei lassen", "Majority": "Mehrheit", "Manage filters": "Filter verwalten", "Meal plan": "Essensplan", "Medium": "Mittel", "Never": "Nie", "None": "Keine", "Nothing found": "Nichts gefunden", "On a PC (Chrome, Edge, Firefox)": "Am PC (Chrome, Edge, Firefox)", "Other": "Sonstiges", "Preview": "Vorschau", "Quantity": "Menge", "Really clear {0}?": "Wirklich {0} leeren?", "Remove": "Entfernen", "Saved": "Gespeichert", "Scan package": "Packung scannen", "Servings & time": "Menge & Zeit", "Show the bookmarks bar (Ctrl+Shift+B).": "Lesezeichenleiste einblenden (Strg+Umschalt+B).", "Source": "Quelle", "Source: ": "Quelle: ", "Storage": "Speicher", "Sure?": "Sicher?", "Swipe: right 👍 · left 👎 · up ⭐ must-have": "Wischen: rechts 👍 · links 👎 · hoch ⭐ unbedingt", "Title": "Titel", "Tools": "Werkzeuge", "Understood: ": "Verstanden: ", "Unknown barcodes from the scanner": "Unbekannte Strichcodes vom Scanner", "View": "Ansehen", "When full": "Wenn voll", "Why? (optional)": "Warum? (optional)", "easy": "einfach", "elaborate": "aufwendig", "expensive": "teuer", "expired!": "abgelaufen!", "file": "Datei", "files": "Dateien", "from Mealie": "aus Mealie", "medium": "mittel", "min": "Min.", "no source": "ohne Quelle", "serving": "Portion", "without meat": "ohne Fleisch", "{0} links": "{0} Links", "{0} min": "{0} Min.", "{0} ★ saved": "{0} ★ gespeichert", "⏱ Timer {0} min": "⏱ Timer {0} Min.", "⏳ open": "⏳ offen", "⚙︎ Rule": "⚙︎ Regel", "✓ decided": "✓ steht", "✓ majority": "✓ Mehrheit", "✗ rejected": "✗ abgelehnt", "⟳ Landscape": "⟳ Quer", "＋ Create filter": "＋ Filter anlegen", "＋ Suggest something else": "＋ Etwas anderes vorschlagen", "🎲 drawn": "🎲 ausgelost", "🏷 AI filters:": "🏷 KI-Filter:", "🏷 Manage filters": "🏷 Filter verwalten", "👩‍🍳 Cooking mode": "👩‍🍳 Kochmodus", "📌 fixed": "📌 steht", "📷 Photo / PDF": "📷 Foto / PDF", "📷 Photo / file": "📷 Foto / Datei", "🔖 To Fooodie": "🔖 Zu Fooodie", "🤖 AI: suggest something else": "🤖 KI: etwas anderes vorschlagen"});
 Object.assign(FOOODIE_DE, {"🥗 Starter": "🥗 Vorspeise", "🍚 Side": "🍚 Beilage", "🍰 Dessert": "🍰 Nachtisch", "＋ Starter": "＋ Vorspeise", "＋ Side": "＋ Beilage", "＋ Dessert": "＋ Nachtisch", "Menu": "Menü", "Starter": "Vorspeise", "Side": "Beilage", "Dessert": "Nachtisch", "{0} for {1}": "{0} für {1}", "Search recipes or just type, e.g. rice": "Rezept suchen oder einfach eintragen, z. B. Reis", "✓ Add as text": "✓ Als Text eintragen", "today": "heute"});
 Object.assign(FOOODIE_DE, {"Auto (HA language)": "Automatisch (Sprache in HA)"});
+Object.assign(FOOODIE_DE, {"lupin": "Lupinen", "sulphites": "Sulfite", "Fooodie only recognises allergens by the words in the ingredient list. It can miss some – e.g. in ready-made products, under unusual names, with typos, or as traces. Always check the ingredients and packaging yourself. We accept no responsibility.": "Fooodie erkennt Allergene nur an den Wörtern der Zutatenliste und kann welche übersehen – z. B. in Fertigprodukten, unter ungewöhnlichen Namen, bei Tippfehlern oder als Spuren. Prüfe Zutaten und Verpackung immer selbst. Wir übernehmen keine Verantwortung."});
 Object.assign(FOOODIE_DE, {"Integration: links are read as the site delivers them (recipe data), without the import browser of the app. If a site only shows its recipe with JavaScript, use the bookmarklet or paste the text. Photos and PDFs are read by the AI.": "Integration: Links werden so gelesen, wie die Seite sie ausliefert (Rezeptdaten) – ohne den Import-Browser der App. Zeigt eine Seite ihr Rezept nur per JavaScript, nimm das Lesezeichen oder füge den Text ein. Fotos und PDFs liest die KI.", "Fooodie runs as a Home Assistant integration – what only the app has": "Fooodie läuft als Home-Assistant-Integration – was nur die App hat", "Not in the integration: the import browser for sites that build their recipe with JavaScript (use the bookmarklet), text recognition without AI (photos and PDFs need an AI), moving pictures to a network storage (they stay in /config/fooodie), and the direct port with API keys (scripts use a Home Assistant access token on /api/fooodie/…).": "Nicht in der Integration: der Import-Browser für Seiten, die ihr Rezept per JavaScript aufbauen (nimm das Lesezeichen), Texterkennung ohne KI (Fotos und PDFs brauchen eine KI), das Auslagern der Bilder auf einen Netzwerkspeicher (sie bleiben in /config/fooodie) und der direkte Port mit API-Schlüsseln (Skripte nutzen ein Home-Assistant-Zugriffstoken auf /api/fooodie/…)."});
 Object.assign(FOOODIE_DE, {"Switch from Mealie": "Umstieg von Mealie", "Copies all recipes from Mealie (ingredients, steps, servings, picture, source). Running it again skips what is already here; Mealie itself stays unchanged.": "Übernimmt alle Rezepte aus Mealie (Zutaten, Schritte, Portionen, Bild, Quelle). Nochmal ausführen überspringt, was schon da ist; Mealie selbst bleibt unverändert.", "Mealie address, e.g. http://mealie.local:9000": "Mealie-Adresse, z. B. http://mealie.local:9000", "API token from Mealie (profile → API tokens)": "API-Schlüssel aus Mealie (Profil → API-Tokens)", "Copy recipes from Mealie": "Rezepte aus Mealie übernehmen", "{0} ({1} of {2})": "{0} ({1} von {2})", " · {0} errors": " · {0} Fehler", "Mealie address for pictures (optional) – the Mealie integration in HA is used": "Mealie-Adresse für die Bilder (optional) – die Mealie-Integration in HA wird benutzt"});
 Object.assign(FOOODIE_DE, {"•••••• stored – type to replace": "•••••• hinterlegt – zum Ersetzen neu eintippen", "not set": "nicht gesetzt", "– not used –": "– nicht benutzen –", "– no AI set up in Home Assistant –": "– keine KI in Home Assistant eingerichtet –", "– keep everything here –": "– alles hier behalten –", "– no network storage in Home Assistant yet –": "– noch kein Netzwerkspeicher in Home Assistant –", "– choose –": "– auswählen –", "e.g. gemma3:4b (list appears once Ollama is reachable)": "z. B. gemma3:4b (Liste erscheint, sobald Ollama erreichbar ist)", "No phones found – install the Home Assistant companion app on the phones.": "Keine Handys gefunden – auf den Handys die Home-Assistant-App installieren.", "– nobody –": "– niemand –"});
@@ -472,17 +475,18 @@ Object.assign(FOOODIE_DE, {"🖨 Printer": "🖨 Drucker", "Fooodie prints recip
 Object.assign(FOOODIE_DE, {"Making the PDF …": "PDF wird erstellt …", "✓ PDF saved": "✓ PDF gespeichert", "✓ Printed on {0}": "✓ Gedruckt auf {0}", "✓ Printed": "✓ Gedruckt", "Printing failed": "Drucken fehlgeschlagen", "Which printer?": "Welcher Drucker?", "Fooodie found several printers in the home network. The one you pick is kept for next time.": "Fooodie hat mehrere Drucker im Heimnetz gefunden. Der gewählte wird fürs nächste Mal gemerkt.", "No printer found": "Kein Drucker gefunden", "Fooodie found no printer in the home network. Is it switched on and in the same network? You can also type its IP address in the settings.": "Fooodie hat keinen Drucker im Heimnetz gefunden. Ist er eingeschaltet und im selben Netz? Du kannst seine IP-Adresse auch in den Einstellungen eintragen.", "🖨 Printer settings": "🖨 Druckereinstellungen", "A Home Assistant administrator can set the printer in ⚙ Settings → Shopping.": "Ein Home-Assistant-Administrator kann den Drucker unter ⚙ Einstellungen → Einkauf eintragen.", "📄 Save as PDF": "📄 Als PDF speichern"});
 Object.assign(FOOODIE_DE, {"Alphabetical": "Alphabetisch", "Rarely": "Selten", "Often": "Oft", "Newest first": "Neueste zuerst", "Suggest “{0}” for the plan": "„{0}“ für den Plan vorschlagen", "⚠︎ 1 hint": "⚠︎ 1 Hinweis", "⚠︎ {0} hints": "⚠︎ {0} Hinweise", "Family": "Familie", "Planning & AI": "Planung & KI", "Shopping & import": "Einkauf & Import", "System": "System"});
 let FOOODIE_LANGUAGE = "en";
-function fooodieLanguage(h) {
+function fooodieLanguage(h, has) {
   // 1. what this person picked with the EN/DE button (remembered per person), 2. app option, 3. HA user language
+  // has(code): is that translation there – by default loaded; _trLoad asks with "can be loaded" to fetch only that one
+  has = has || ((c) => !!(window.__fooodieTr || {})[c]);
   let own = window.__fooodieRemembered && window.__fooodieRemembered.language;
   if (!own) { try { own = JSON.parse(localStorage.getItem("fooodie_language") || "null"); } catch (e) { /* none */ } }
-  const tr = window.__fooodieTr || {};
-  if (own === "de" || own === "en" || (own && tr[own])) return own;
+  if (own === "de" || own === "en" || (own && has(own))) return own;
   const fixed = window.FOOODIE_LANGUAGE;
-  if (fixed === "de" || fixed === "en" || (fixed && tr[fixed])) return fixed;
+  if (fixed === "de" || fixed === "en" || (fixed && has(fixed))) return fixed;
   const l = fooodieHaLanguage(h);
   if (l === "de") return "de";
-  return tr[l] ? l : "en";
+  return has(l) ? l : "en";
 }
 function fooodieHaLanguage(h) {
   let l = (h && ((h.locale && h.locale.language) || h.language)) || "";
@@ -562,6 +566,17 @@ function legacyCardConfig(c) {
   } catch (e) { /* no storage (private mode) */ }
 })();
 
+// the Ingress session of this page, shared by every Fooodie card on it (see _ingressBase)
+// a websocket call that Home Assistant leaves unanswered must not hold the card for ever: rejected after ms
+function _withDeadline(promise, ms = 15000) {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error("no answer")), ms); })])
+    .finally(() => clearTimeout(timer));
+}
+function _ingressState() {
+  return window.__fooodieIngress = window.__fooodieIngress || { base: null, session: null, checked: 0, failed: 0, pending: null };
+}
+
 class AppleFooodieCard extends HTMLElement {
   static getConfigForm() {
     return { schema: [
@@ -617,6 +632,9 @@ class AppleFooodieCard extends HTMLElement {
   connectedCallback() {
     this._clock = setInterval(() => { if (!document.hidden) this._load(); }, 2 * 60e3);
     if (this._ro) this._ro.observe(this);
+    // back after a while away (another dashboard view): pictures let go meanwhile are waited for again
+    const w = window.__fooodieSeen;
+    if (w && this.shadowRoot) this.shadowRoot.querySelectorAll("img").forEach((x) => { if (x.__fooodieSeen && !w.watched.has(x)) this._whenSeen(x, x.__fooodieSeen); });
   }
   disconnectedCallback() {
     clearInterval(this._clock); if (this._ro) this._ro.disconnect();
@@ -662,6 +680,9 @@ class AppleFooodieCard extends HTMLElement {
     let fresh = false;
     const sp = fooodieLanguage(this._h);           // the language of this person (chosen on another device) only arrived now
     if (sp !== FOOODIE_LANGUAGE) { FOOODIE_LANGUAGE = sp; this._rz = null; this._rcache = {}; this._fl = null; this._ts = 0; this._load(); fresh = true; }
+    else if (s.language && s.language !== "en" && s.language !== "de" && !(window.__fooodieTr || {})[s.language]) {
+      this._trLoad();                  // its texts are not loaded yet (only the shown language is): fetch them, then switch
+    }
     if (s.sorting && s.sorting !== this._rsort) { this._rsort = s.sorting; fresh = true; }
     if (s.view && this._view !== undefined && s.view !== this._view && !this._levelOpen()) { this._view = s.view; fresh = true; }
     if (s.servings) this._servings = s.servings;
@@ -670,7 +691,8 @@ class AppleFooodieCard extends HTMLElement {
     if (typeof window.fooodieDesign === "function") window.fooodieDesign(s.design || "ha");
     if (fresh && !this._levelOpen()) this._render();
   }
-  _levelOpen() { const e = this.shadowRoot && this.shadowRoot.querySelector(".level"); return !!(e && e.children.length); }
+  // a window is open – or the cooking mode is still loading its recipe and will open one (welcome/news must wait)
+  _levelOpen() { const e = this.shadowRoot && this.shadowRoot.querySelector(".level"); return !!(e && e.children.length) || !!this._cookStarting || this._cookLoading > 0; }
 
   _days() {
     if (this._c.size === "compact") return 2;
@@ -714,16 +736,25 @@ class AppleFooodieCard extends HTMLElement {
         throw new Error((b && b.error) || (e && e.error) || T`App not responding (${(e && e.status_code) || T("no response")})`);
       }
     }
-    if (this._c.direct) {
-      const r = await fetch(`${this._c.direct}/api/${path}`, post ? { method: "POST", headers: { "Content-Type": "application/json", "X-Language": FOOODIE_LANGUAGE },
-        body: JSON.stringify({ who: this._who, ...data }) } : { cache: "no-store", headers: { "X-Language": FOOODIE_LANGUAGE } });
-      let content = null; try { content = await r.json(); } catch (e) { /* empty */ }
-      if (!r.ok) throw new Error((content && content.error) || T`App not responding (${r.status})`);
-      return content;
+    if (this._c.direct) return this._fetchApi(`${this._c.direct}/`, path, data);
+    // Dashboard card of the app: through Home Assistant's Ingress of the Fooodie app – HA knows who is logged in and the
+    // Supervisor passes that on to Fooodie, so no device key is needed. Without it (no panel, older HA): the old way.
+    const ingress = await this._ingressBase();
+    if (ingress) {
+      try {
+        return await this._fetchApi(ingress, path, data);
+      } catch (e) {
+        if (e.status !== 401 || again) throw e;
+        _ingressState().session = null;              // the session lapsed (the Supervisor drops unused ones): a new one –
+        await this._ingressBase(true);               // or, if that fails, the REST command once
+        return this._api(path, data, "ingress");     // "ingress": no second Ingress try, the REST repairs stay possible
+      }
     }
-    // The device key goes as the rest_command variable “key” into the header X-Fooodie-Key (README YAML). Once Fooodie
+    // A device key of an earlier version (removed by _deviceConfirm before the first request) went as the rest_command
+    // variable “key” into the header X-Fooodie-Key (README YAML of 0.9.2 to 0.9.2.8). Once Fooodie
     // reports that it arrives there (key_header), it no longer goes into the address or the payload – per rest_command:
     // GET may already use the new YAML while POST still has the old one.
+    const restAgain = again === "ingress" ? false : again;     // the Ingress try does not count as a REST repeat
     const service = post ? (this._c.post || "fooodie_post") : (this._c.get || "fooodie_get");
     const inHeader = this._keyHeader(service);
     const url = post || inHeader ? path + (path.includes("?") ? "&" : "?") + "lang=" + FOOODIE_LANGUAGE : this._withKey(path + (path.includes("?") ? "&" : "?") + "lang=" + FOOODIE_LANGUAGE);
@@ -735,13 +766,21 @@ class AppleFooodieCard extends HTMLElement {
     const a = (r && r.response) || {};
     let content = a.content;
     if (typeof content === "string") { try { content = JSON.parse(content); } catch (e) { /* stays text */ } }
+    // Refused and Fooodie says the key did not arrive in the header: this rest_command has its old YAML again (rollback,
+    // partial update). Forget the remembered header capability and try once with the key in the address/payload – the
+    // next status or device answer turns it back on when the header does arrive. A refusal of a key that did arrive
+    // (no access) keeps the key in the header.
+    const failed = content && typeof content === "object" ? content.failed : undefined;
+    if (inHeader && !restAgain && [a.status, failed].some((c) => c === 401 || c === 403) && content && content.key_header === false
+        && !content.key_gone) {
+      this._keyHeader(service, false);
+      return this._api(path, data, "header");      // "header": no second fallback, but key_gone may still confirm once
+    }
     if (a.status !== 200) throw new Error((content && content.error) || T`App not responding (${a.status || T("no response")})`);
-    // the device key expired (90 days unused) or was deleted: confirm again without a message, then this request once more.
-    // One confirmation at a time – several requests of one load must not create several keys.
-    if (content && typeof content === "object" && content.key_gone && !again && !/^device(?:[?/]|$)/.test(path)) {
+    // the device key expired or was deleted: forget it without a message, then this request once more (without it)
+    if (content && typeof content === "object" && content.key_gone && restAgain !== true && !/^device(?:[?/]|$)/.test(path)) {
       if (key && this._personKey() === key && !this._reconfirm) {
         try { localStorage.removeItem("fooodie_person:" + this._who); } catch (e) { /* no storage */ }
-        this._deviceRuns = false;
         this._reconfirm = this._deviceConfirm().finally(() => { this._reconfirm = null; });
       }
       if (this._reconfirm) await this._reconfirm;
@@ -752,6 +791,77 @@ class AppleFooodieCard extends HTMLElement {
     if (content && typeof content === "object" && "key_header" in content) this._keyHeader(service, !!content.key_header);
     return content;
   }
+  async _fetchApi(base, path, data) {
+    const post = data !== undefined;
+    // a deadline for the whole request, body included: neither the browser nor the Ingress proxy ends one that stalls,
+    // and a load that never returns would stop every later refresh (writes and uploads get longer, never a second try)
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), post ? 180000 : 60000);
+    try {
+      const r = await fetch(`${base}api/${path}`, post ? { method: "POST", headers: { "Content-Type": "application/json", "X-Language": FOOODIE_LANGUAGE },
+        body: JSON.stringify({ who: this._who, ...data }), signal: stop.signal } : { cache: "no-store", headers: { "X-Language": FOOODIE_LANGUAGE }, signal: stop.signal });
+      let content = null;
+      try { content = await r.json(); } catch (e) { if (e && e.name === "AbortError") throw e; }    // an empty or non-JSON body: null
+      if (!r.ok) throw Object.assign(new Error((content && content.error) || T`App not responding (${r.status})`), { status: r.status });
+      return content;
+    } catch (e) {
+      if (e && e.name === "AbortError") throw new Error(T`App not responding (${T("no response")})`);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  // The Ingress address of the Fooodie app with a session of the logged-in HA user (cookie ingress_session, as Home
+  // Assistant's own app panel sets it), checked every 4 minutes. null when it cannot be had (then the card uses its
+  // rest_command, as before) – tried again after a minute. One state for all cards of the page.
+  async _ingressBase(renew = false) {
+    if (this._int || this._c.direct || this._c.ingress === false || !this._h || !this._h.callWS) return null;
+    const st = _ingressState();
+    if (!renew && st.base && st.session && Date.now() - st.checked < 240000) return st.base;
+    if (!renew && !st.base && Date.now() - st.failed < 60000) return null;
+    if (!st.pending) {
+      const run = (async () => {
+        try {
+          // the app's panel: "app" with config.addon since Home Assistant 2026.2, before that "custom" with config.ingress
+          const slugOf = (x) => String((x && x.config && (x.config.addon || x.config.ingress)) || "");
+          const panel = Object.values(this._h.panels || {}).find((x) => x && ["app", "custom"].includes(x.component_name)
+            && /(?:^|_)fooodie$/.test(slugOf(x)));
+          if (!panel) throw new Error("no Fooodie app panel");
+          const slug = slugOf(panel);
+          if (!st.base) st.base = (await this._supervisor({ type: "supervisor/ingress/info", slug },
+            { type: "supervisor/api", endpoint: `/addons/${slug}/info`, method: "get" })).ingress_url;
+          if (st.session) {
+            try {
+              await this._supervisor({ type: "supervisor/ingress/validate_session", session: st.session },
+                { type: "supervisor/api", endpoint: "/ingress/validate_session", method: "post", data: { session: st.session } });
+            }
+            catch (e) { st.session = null; }
+          }
+          if (!st.session) {
+            st.session = (await this._supervisor({ type: "supervisor/ingress/session", slug },
+              { type: "supervisor/api", endpoint: "/ingress/session", method: "post" })).session;
+            document.cookie = `ingress_session=${st.session};path=/api/hassio_ingress/;SameSite=Strict${location.protocol === "https:" ? ";Secure" : ""}`;
+          }
+          if (!/^\/api\/hassio_ingress\/[^/]+\/$/.test(String(st.base || ""))) throw new Error("no Ingress address");
+          st.checked = Date.now();
+        } catch (e) {
+          st.base = null; st.session = null; st.failed = Date.now();
+        }
+      })();
+      st.pending = run;                             // cleared only after it is stored: a quick failure must not stay pending
+      run.finally(() => { if (st.pending === run) st.pending = null; });
+    }
+    await st.pending;
+    return st.base || null;
+  }
+  // supervisor/ingress/* came with Home Assistant 2026.11; before that supervisor/api did the same (for every user)
+  async _supervisor(current, older) {
+    try {
+      return await _withDeadline(this._h.callWS(current));
+    } catch (e) {
+      return _withDeadline(this._h.callWS(older));
+    }
+  }
   _keyHeader(service, v) {  // does this rest_command's YAML put the key into the header? (remembered per browser)
     const name = "fooodie_key_header:" + service;
     try {
@@ -760,28 +870,7 @@ class AppleFooodieCard extends HTMLElement {
     } catch (e) { /* no storage */ }
     return !!v;
   }
-  _deviceId() {             // a random id of this browser: one device keeps one key, a new confirmation replaces it
-    try {
-      let id = localStorage.getItem("fooodie_device");
-      if (!id) {
-        const b = new Uint8Array(12); crypto.getRandomValues(b);
-        id = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-        localStorage.setItem("fooodie_device", id);
-      }
-      return id;
-    } catch (e) { return undefined; }
-  }
-  _deviceLabel() {          // “Device: iPad (Safari)” in the key list – or the name from the card setting device_name
-    if (this._c.device_name) return String(this._c.device_name).slice(0, 40);
-    const ua = navigator.userAgent || "";
-    const os = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone/.test(ua) ? "iPhone"
-      : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
-    const app = /Home ?Assistant/i.test(ua) ? "App" : /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox"
-      : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
-    return os && app ? `${os} (${app})` : os || app || "";
-  }
-  // Dashboard cards: this device belongs to this person (the sidebar gets the key, where HA says for sure who you are)
-  _withKey(path) {          // reading via rest_command (GET): send the device key (for "registered only")
+  _withKey(path) {          // reading via rest_command (GET): an older device key, if one is still stored
     const k = this._personKey();
     return k ? `${path}${path.includes("?") ? "&" : "?"}key=${encodeURIComponent(k)}` : path;
   }
@@ -796,36 +885,26 @@ class AppleFooodieCard extends HTMLElement {
       }
     } catch (e) { /* no storage */ }
   }
+  // Device keys are retired: cards reach Fooodie through Ingress (the Supervisor says who is logged in), without Ingress
+  // through a rest_command with an API key. Keys of earlier versions are removed from this browser, so none is sent.
   async _deviceConfirm() {
-    if (this._who && !this._keysCleaned) { this._keysCleaned = true; this._forgetOtherKeys(); }
-    if (!this._who || this._deviceRuns || this._int) return;      // the integration knows the HA user of every request
-    this._deviceRuns = true;            // once per session: is the key still valid (deleted, replaced)? otherwise a new one
+    if (!this._who || this._keysCleaned) return;
+    this._keysCleaned = true;
+    this._forgetOtherKeys();
     try {
-      const old = this._personKey() || "";
-      const data = { old: this._keyHeader(this._c.post || "fooodie_post") ? "" : old, device: this._deviceId(), label: this._deviceLabel() };
-      if (!this._c.direct) {
-        // Dashboard card: a one-time random value goes along with the service call; Home Assistant records who made the call,
-        // and Fooodie reads that from Home Assistant itself. The HA login token never leaves the browser.
-        const b = new Uint8Array(24); crypto.getRandomValues(b);
-        data.nonce = "fn_" + btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-      }
-      const r = await this._api("device", data);
-      if (r && r.key && (!r.who || r.who === this._who)) {
-        localStorage.setItem("fooodie_person:" + this._who, r.key);
-        if (r.key !== old && !this._c.direct) { this._rz = null; this._dataState = null; this._ts = 0; this._load(); }    // now with recipes & changing
-      }
-    } catch (e) { /* next time */ }
+      localStorage.removeItem("fooodie_person:" + this._who);
+      localStorage.removeItem("fooodie_device");
+    } catch (e) { /* no storage */ }
   }
   async _load() {
     if (!this._h || this._loading) return;
     this._loading = true; this._ts = Date.now();
     try {
-      // Confirm a dashboard card before its first data request. With "listed users only", /plan
-      // is denied until this one-time HA-authenticated confirmation has completed.
-      await this._deviceConfirm();
+      await this._deviceConfirm();               // device keys of earlier versions are removed before the first request
       let [p, s, v] = await Promise.all([this._api(`plan?days=${this._days()}${this._start ? "&start=" + this._start : ""}${this._who ? "&who=" + encodeURIComponent(this._who) : ""}`), this._api("status"),
-        this._api("stock").catch(() => null)]);
+        this._status && this._status.pantry === false ? null : this._api("stock").catch(() => null)]);   // pantry off: not asked
       if (s && s.pantry === false) v = null;      // pantry switched off in the app settings
+      else if (v === null && this._status && this._status.pantry === false) v = await this._api("stock").catch(() => null);   // switched on meanwhile
       const state = JSON.stringify([p, s, v]);
       const same = state === this._dataState && !this._error;      // not this._state – that is the import progress display
       this._plan = p; this._status = s; this._pantry = v; this._error = null; this._dataState = state;
@@ -838,7 +917,6 @@ class AppleFooodieCard extends HTMLElement {
         return;
       }
       this._welcomeCheck().then(() => this._newsCheck());
-      this._deviceConfirm();
       this._swipeCheck();
       return;
     } catch (e) { this._error = String(e.message || e); this._dataState = null; }
@@ -849,12 +927,13 @@ class AppleFooodieCard extends HTMLElement {
   // translation into the Home Assistant language (made by the AI, see Settings → Language)
   async _trLoad(fresh) {
     const there = (this._status && this._status.languages) || [];
-    const wish = [...new Set(["en", "de", "es", "fr", "it", "nl", ...there])]; // shipped languages are always available
+    // shipped languages are always available; English and German are built in – no texts to fetch
+    const all = window.__fooodieLanguages = [...new Set(["en", "de", "es", "fr", "it", "nl", ...there])];
     const tr = window.__fooodieTr = window.__fooodieTr || {};
+    const want = fooodieLanguage(this._h, (c) => all.includes(c));   // only the one this person sees (about 100 KB each)
     let loaded = false;
-    for (const c of wish) {
-      if (tr[c] && !fresh) continue;
-      try { tr[c] = (await this._api(`language/${c}`)).texts || {}; loaded = true; } catch (e) { /* later */ }
+    if (want !== "en" && want !== "de" && (!tr[want] || fresh)) {
+      try { tr[want] = (await this._api(`language/${want}`)).texts || {}; loaded = true; } catch (e) { /* later */ }
     }
     if (!loaded) return;
     const old = FOOODIE_LANGUAGE; FOOODIE_LANGUAGE = fooodieLanguage(this._h);
@@ -892,13 +971,111 @@ class AppleFooodieCard extends HTMLElement {
   _image(id, el, large, v = 1) {
     const file = `${id}${large ? "" : "_small"}.jpg?v=${v}`;     // v = picture version: new picture -> new address
     if (this._c.direct && !this._int) { el.src = `${this._c.direct}/image/${file}`; return; }
+    const ingress = !this._int && this._c.ingress !== false && _ingressState().base;   // through Ingress: the session cookie goes along
+    if (ingress) {
+      const gaveUp = el.onerror;                 // the session cookie lapsed before the picture loaded: once through the
+      el.onerror = () => {                       // API, which renews the session; only then the caller's own error handling
+        el.onerror = gaveUp;
+        this._api(`image64/${id}`).then((r) => { if (r && r.image) el.src = r.image; else if (gaveUp) gaveUp(); })
+          .catch(() => { if (gaveUp) gaveUp(); });
+      };
+      el.src = `${ingress}image/${file}`;
+      return;
+    }
     if (location.protocol === "http:" && this._c.base) { el.src = `${this._c.base}/image/${file}`; return; }
     const key = `${id}:${v}`;
     if (this._images[key]) { el.src = this._images[key]; return; }
-    const running = window.__fooodieImagesLoad = window.__fooodieImagesLoad || {};      // fetch the same picture only once at a time
-    if (!running[key]) running[key] = this._api(`image64/${id}`).then((r) => { if (r && r.image) this._images[key] = r.image; return r && r.image; })
-      .finally(() => { delete running[key]; });
-    running[key].then((b) => { if (b) el.src = b; else el.remove(); }).catch(() => el.remove());
+    this._whenSeen(el, () => {                     // fetched only when it comes near the screen: a long list asks for a few
+      if (this._images[key]) { el.src = this._images[key]; return; }
+      const running = window.__fooodieImagesLoad = window.__fooodieImagesLoad || {};    // fetch the same picture only once at a time
+      if (!running[key]) running[key] = this._api(`image64/${id}`).then((r) => { if (r && r.image) this._images[key] = r.image; return r && r.image; })
+        .finally(() => { delete running[key]; });
+      running[key].then((b) => { if (b) el.src = b; else el.remove(); }).catch(() => el.remove());
+    });
+  }
+  // runs fn once el is within 400px of the screen; without IntersectionObserver at once. A picture in a box that
+  // scrolls of its own (a dialog's list, a column) counts as near once it is within 400px of that box AND the box is
+  // within 400px of the screen: one observer per such box, one for the page that watches the boxes and the pictures
+  // outside any. A picture whose list is not on the page yet waits with the page's observer and gets its box once the
+  // list is attached (checked for up to 30 frames). Every 30 s a sweep lets go of pictures that were off the page at
+  // two sweeps in a row (their view was drawn again) and gives the others the box they scroll in now; a list still
+  // being built is never swept, as sweeps run only after it.
+  _whenSeen(el, fn) {
+    const IO = window.IntersectionObserver;
+    if (typeof IO !== "function") return fn();
+    const w = window.__fooodieSeen = window.__fooodieSeen
+      || { watched: new Set(), timer: null, page: null, boxes: new Map(), waiting: new Set(), frame: 0, tries: 0 };
+    const drop = (x) => {                          // x no longer watched by any observer
+      const box = x.__fooodieBox;
+      if (box === null) w.page.unobserve(x);
+      else if (box) {
+        const b = w.boxes.get(box);
+        b.io.unobserve(x); b.pictures.delete(x);
+        if (!b.pictures.size) { b.io.disconnect(); w.page.unobserve(box); w.boxes.delete(box); delete box.__fooodieNear; }
+      }
+      delete x.__fooodieBox; delete x.__fooodieIn;
+    };
+    const fire = (x) => {
+      drop(x); w.watched.delete(x); w.waiting.delete(x);
+      const f = x.__fooodieSeen; delete x.__fooodieSeen; f();
+    };
+    w.page = w.page || new IO((entries) => {
+      for (const e of entries) {
+        const t = e.target, b = w.boxes.get(t);
+        if (b) { t.__fooodieNear = e.isIntersecting; if (e.isIntersecting) [...b.pictures].filter((x) => x.__fooodieIn).forEach(fire); }
+        else if (e.isIntersecting && w.watched.has(t) && t.__fooodieBox === null) fire(t);
+      }
+    }, { rootMargin: "400px" });
+    const scroller = (x) => {    // nearest ancestor that really scrolls (the card grown to its content does not), across shadow roots
+      for (let p = x.parentElement || (x.parentNode && x.parentNode.host); p; p = p.parentElement || (p.parentNode && p.parentNode.host)) {
+        const st = getComputedStyle(p);
+        if ((/(auto|scroll)/.test(st.overflowY) && p.scrollHeight > p.clientHeight + 1)
+          || (/(auto|scroll)/.test(st.overflowX) && p.scrollWidth > p.clientWidth + 1)) return p;
+        if (st.position === "fixed") return null;  // a fixed overlay sits in the screen, not in the boxes around it
+      }
+      return null;
+    };
+    const watch = (x, box) => {
+      if (x.__fooodieBox === box) return;
+      drop(x); x.__fooodieBox = box;
+      if (!box) return w.page.observe(x);
+      if (!w.boxes.has(box)) {
+        w.boxes.set(box, { pictures: new Set(), io: new IO((entries) => {
+          for (const e of entries) {
+            const y = e.target;
+            if (!w.watched.has(y) || y.__fooodieBox !== box) continue;   // a report from before it moved to another box
+            y.__fooodieIn = e.isIntersecting;
+            if (e.isIntersecting && box.__fooodieNear) fire(y);
+          }
+        }, { root: box, rootMargin: "400px" }) });
+        w.page.observe(box);
+      }
+      const b = w.boxes.get(box); b.pictures.add(x); b.io.observe(x);
+    };
+    const frame = () => {
+      w.frame = 0; w.tries += 1;
+      for (const x of w.waiting) {
+        if (!w.watched.has(x)) w.waiting.delete(x);
+        else if (x.isConnected) { w.waiting.delete(x); watch(x, scroller(x)); }
+      }
+      if (w.waiting.size && w.tries < 30) w.frame = requestAnimationFrame(frame);
+      else { w.waiting.clear(); w.tries = 0; }
+    };
+    const sweep = () => {
+      for (const x of w.watched) {
+        if (x.isConnected) { x.__fooodieGone = false; watch(x, scroller(x)); }   // moved to another scrolling box: its box now
+        else if (x.__fooodieGone) { drop(x); w.watched.delete(x); w.waiting.delete(x); }   // keeps fn: its card may come back
+        else x.__fooodieGone = true;
+      }
+      w.timer = w.watched.size ? setTimeout(sweep, 30000) : null;
+    };
+    if (!w.timer) w.timer = setTimeout(sweep, 30000);
+    el.__fooodieSeen = fn; w.watched.add(el);
+    if (el.isConnected) return watch(el, scroller(el));
+    watch(el, null);
+    if (typeof requestAnimationFrame !== "function") return;
+    w.waiting.add(el); w.tries = 0;
+    if (!w.frame) w.frame = requestAnimationFrame(frame);
   }
   // steps as shown: Fooodie sends long stored steps split into parts (view_steps); origin = index of the stored step,
   // its picture and notes belong to it. Older Fooodie versions send no view – then the stored steps as they are.
@@ -912,8 +1089,8 @@ class AppleFooodieCard extends HTMLElement {
   }
   _stepImage(r, i, fallback) {
     const v = (r.step_images || [])[i];
-    if (v) { const b = this._el("div", "s-image"); const img = this._el("img"); img.old = ""; img.onerror = () => b.remove(); this._image(`${r.id}_s${i}`, img, true, v); b.append(img); return b; }
-    if (fallback && r.image) { const b = this._el("div", "s-image recipe-photo"); const img = this._el("img"); img.old = ""; img.onerror = () => b.remove(); this._image(r.id, img, true, r.image); b.append(img); return b; }
+    if (v) { const b = this._el("div", "s-image"); const img = this._el("img"); img.old = ""; img.loading = "lazy"; img.onerror = () => b.remove(); this._image(`${r.id}_s${i}`, img, true, v); b.append(img); return b; }
+    if (fallback && r.image) { const b = this._el("div", "s-image recipe-photo"); const img = this._el("img"); img.old = ""; img.loading = "lazy"; img.onerror = () => b.remove(); this._image(r.id, img, true, r.image); b.append(img); return b; }
     return null;
   }
   // ⭐ 1–5: your own rating for a dish on a day (the same star again = withdraw)
@@ -1318,7 +1495,7 @@ class AppleFooodieCard extends HTMLElement {
   // EN/DE: switches at once – no saving, no page reload; remembered per person
   _languageButton() {
     // cycles through English, German and the languages the AI translated
-    const all = [...new Set(["en", "de", "es", "fr", "it", "nl", ...Object.keys(window.__fooodieTr || {})])];
+    const all = [...new Set(["en", "de", "es", "fr", "it", "nl", ...(window.__fooodieLanguages || []), ...Object.keys(window.__fooodieTr || {})])];
     // shows the CURRENT language; tapping opens the list (each language in its own name)
     const s = this._gselect("input select-field lang-choice");
     s.title = T("Language");
@@ -1326,7 +1503,12 @@ class AppleFooodieCard extends HTMLElement {
     const ownName = (c) => { try { const n = new Intl.DisplayNames([c], { type: "language" }).of(c); return n[0].toUpperCase() + n.slice(1); } catch (e) { return c; } };
     for (const c of all) { const o = this._el("option", null, `${c.toUpperCase()} · ${ownName(c)}`); o.value = c; o.dataset.label = c.toUpperCase(); s.append(o); }
     s.value = all.includes(FOOODIE_LANGUAGE) ? FOOODIE_LANGUAGE : "en";
-    s.addEventListener("change", () => { if (s.value !== FOOODIE_LANGUAGE) this._languageSwitch(s.value).then(() => this._show("admin")); });
+    // every pick counts, also going back to the shown language: it cancels a switch still fetching its texts.
+    // Help is drawn again after the last pick only, while this picker is on screen and Help is in another language.
+    const drawn = FOOODIE_LANGUAGE;
+    s.addEventListener("change", () => this._languageSwitch(s.value).then((last) => {
+      if (last && s.isConnected && FOOODIE_LANGUAGE !== drawn) this._show("admin");
+    }));
     return s;
   }
   // Design of the sidebar page: the Home Assistant theme (default) or Fooodie's own look – per person, like the language
@@ -1339,14 +1521,24 @@ class AppleFooodieCard extends HTMLElement {
     s.addEventListener("change", () => { this._mem("design", s.value); window.fooodieDesign(s.value); });
     return s;
   }
+  // true: this is still the latest pick and the card shows s; false: a later pick came meanwhile
   async _languageSwitch(s) {
     this._mem("language", s);
+    // one counter for the page, like the language itself: a pick on another card also wins over this one
+    const ticket = window.__fooodieLangTicket = (window.__fooodieLangTicket || 0) + 1;
+    if (s === FOOODIE_LANGUAGE) return true;         // shown already – the new ticket drops a switch still loading
+    const tr = window.__fooodieTr = window.__fooodieTr || {};
+    if (s !== "en" && s !== "de" && !tr[s]) {        // only the shown language is loaded at startup: fetch it first
+      try { tr[s] = (await this._api(`language/${s}`)).texts || {}; } catch (e) { /* the next load tries again */ }
+      if (ticket !== window.__fooodieLangTicket) return false; // another language was picked meanwhile: that one wins
+    }
     FOOODIE_LANGUAGE = s;
     this._rz = null; this._rcache = {};          // server texts (filters, messages) come in the new language
     this._ts = 0;
     this._render();
     try { await this._load(); } catch (e) { /* stays as it is */ }
     this._render();
+    return ticket === window.__fooodieLangTicket;
   }
   // name: for icon-only buttons (screen reader, tooltip); on touch screens a long press shows it as a short message
   _wk(icon, text, fn, color, name) {
@@ -1627,10 +1819,8 @@ class AppleFooodieCard extends HTMLElement {
     if (!act) d.append(...this._menu(t));
     // phone (expanded): cooking mode directly – like in the right column on the tablet
     const winner = t.suggestions.find((v) => v.id === t.winner);
-    if (winner && !act && !embedded) d.append(this._button(T("👩‍🍳 Cooking mode"), async () => {
-      const rz = this._rcache[winner.recipe_id] || await this._run(() => this._api(`recipe/${winner.recipe_id}`), false);
-      if (rz && (rz.steps || []).length) this._cooking_mode(rz, t.date); else if (rz) this._message(T("This recipe has no steps."));
-    }, "button wide blue"));
+    if (winner && !act && !embedded) d.append(this._button(T("👩‍🍳 Cooking mode"), () => this._cookFromPlan(winner.recipe_id, t.date),
+      "button wide blue"));
     if (this._may) d.append(this._button(T("＋ Suggest something else"), () => this._show("choose", { date: t.date, change: t.suggestions.length > 0 }), "button wide"));
     if (this._may && t.suggestions.length) d.append(this._button(T("📅 Move to another day"), () => this._show("move", { date: t.date }), "button wide"));
     if (this._admin && t.suggestions.length) {
@@ -2048,6 +2238,18 @@ class AppleFooodieCard extends HTMLElement {
     this._lock = null;
     if (this._awakeVideo) { this._awakeVideo.pause(); this._awakeVideo.remove(); this._awakeVideo = null; }
   }
+  // phone: the recipe is loaded first – the cooking mode already counts as opening (no welcome/news dialog in between)
+  async _cookFromPlan(id, date) {
+    this._cookLoading = (this._cookLoading || 0) + 1;      // a count: another start (or _cooking_mode) keeps its own mark
+    let rz;
+    try {
+      rz = this._rcache[id] || await this._run(() => this._api(`recipe/${id}`), false);
+    } finally {
+      this._cookLoading -= 1;              // _cooking_mode, called right after, sets its own mark before it waits
+    }
+    if (rz && (rz.steps || []).length) this._cooking_mode(rz, date); else if (rz) this._message(T("This recipe has no steps."));
+  }
+
   async _cooking_mode(r0, date) {
     this._cookCleanup?.();
     const run = this._cookRun = (this._cookRun || 0) + 1;      // a double tap must not open two cooking modes
@@ -2056,7 +2258,9 @@ class AppleFooodieCard extends HTMLElement {
     const under = [...e.children];
     if (!under.length) this._to();
     let r = r0;
+    this._cookStarting = run;
     try { r = await this._api(`recipe/${r0.id}`); this._rcache[r.id] = r; } catch (x) { /* take what is there */ }
+    if (this._cookStarting === run) this._cookStarting = 0;
     if (run !== this._cookRun) return;
     const k = this._el("div", "cook");
     const hidden = under.filter((x) => x.isConnected).map((x) => [x, x.style.display]);
@@ -2102,21 +2306,47 @@ class AppleFooodieCard extends HTMLElement {
     const mapping = shown.mapping;
     const firstPart = (j) => j === 0 || origin[j] !== origin[j - 1];       // the step picture only on the first part
     const go_to = (d) => { const j = i + d; if (j >= 0 && j <= n) { i = j; draw(); syncCooking("step", i); } };
-    const timer = (min, button) => {
-      clearInterval(clock);
-      let rest = min * 60;
-      const reveal = () => { button.textContent = `⏱ ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, "0")}`; };
-      reveal();
-      clock = setInterval(() => {
-        rest -= 1; reveal();
-        if (rest <= 0) {
-          clearInterval(clock); button.textContent = T("⏰ Time's up!"); button.classList.add("alarm");
-          try { const a = new AudioContext(); for (let t = 0; t < 3; t++) { const o = a.createOscillator(); o.frequency.value = 880; o.connect(a.destination); o.start(a.currentTime + t * 0.5); o.stop(a.currentTime + t * 0.5 + 0.25); } } catch (x) { /* without sound */ }
+    // kitchen timers keep running while you page through the steps: they sit in the bottom bar, one per step,
+    // counted from their end time (a phone that slept a while still shows the right rest)
+    const timers = [];
+    let timerBar = null, stepTimer = null;
+    const restOf = (t) => Math.max(0, Math.ceil((t.end - Date.now()) / 1000));
+    const clockOf = (t) => { const s = restOf(t); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+    const ring = () => {
+      try { const a = new AudioContext(); for (let t = 0; t < 3; t++) { const o = a.createOscillator(); o.frequency.value = 880; o.connect(a.destination); o.start(a.currentTime + t * 0.5); o.stop(a.currentTime + t * 0.5 + 0.25); } } catch (x) { /* without sound */ }
+    };
+    const paintTimers = () => {
+      if (stepTimer) {
+        const t = timers.find((x) => x.step === stepTimer.step);
+        stepTimer.button.textContent = !t ? T`⏱ Timer ${stepTimer.min} min` : t.alarm ? T("⏰ Time's up!") : `⏱ ${clockOf(t)}`;
+        stepTimer.button.classList.toggle("alarm", !!(t && t.alarm));
+      }
+      if (!timerBar) return;
+      for (const t of timers) {                 // one chip per timer, kept while it runs: a focused chip stays focused
+        if (!t.chip) {
+          t.chip = this._button("", () => { timers.splice(timers.indexOf(t), 1); t.chip.remove(); paintTimers(); }, "button c-chip");
+          t.chip.title = T`Timer for step ${t.step + 1} – tap to stop`;
         }
-      }, 1000);
+        t.chip.textContent = `${t.alarm ? "⏰" : "⏱"} ${t.step + 1} · ${clockOf(t)}`;
+        t.chip.classList.toggle("alarm", t.alarm);
+        if (t.chip.parentNode !== timerBar) timerBar.append(t.chip);
+      }
+    };
+    const tickTimers = () => {
+      for (const t of timers) if (!t.alarm && restOf(t) <= 0) { t.alarm = true; ring(); }
+      if (!timers.length) { clearInterval(clock); clock = null; }
+      paintTimers();
+    };
+    const timer = (min, step) => {
+      if (timers.some((x) => x.step === step)) return;               // already running: tap the bar to stop it
+      timers.push({ step, min, end: Date.now() + min * 60000, alarm: false });
+      if (!clock) clock = setInterval(tickTimers, 1000);
+      paintTimers();
     };
     const draw = () => {
+      const focused = timers.find((t) => t.chip && t.chip === this.shadowRoot.activeElement);   // paging by keys: keep it
       k.replaceChildren();
+      stepTimer = null;
       const header = this._el("div", "c-head");
       header.append(this._el("div", "c-title", r.title), this._portionsChoice(r, (f) => { factor = f; draw(); }),
         this._button(allIngredients ? T("Ingredients for this step") : T("All ingredients"), () => { allIngredients = !allIngredients; draw(); }, "button"));
@@ -2163,10 +2393,13 @@ class AppleFooodieCard extends HTMLElement {
         const sb = firstPart(i) && this._remembered("cook_images", true) && this._stepImage(r, origin[i], false);
         if (sb) sheet.append(sb);
         sheet.append(this._el("div", "c-text" + (steps[i].length > 320 ? " long" : ""), steps[i]));
-        const m = steps[i].match(/(\d+)(?:\s*(?:-|–|bis)\s*(\d+))?\s*(Minuten|Min\.?|Stunden?|Std\.?)/i);
+        if (i === n - 1) for (const x of r.view_info || []) sheet.append(this._el("div", "small step-info", x));   // trivia: shown, but no step
+        // at most 4 digits, not inside a longer number (no lookbehind: old Safari): linear on any step text
+        const m = steps[i].match(/(?:^|\D)(\d{1,4})(?:\s*(?:-|–|bis)\s*(\d{1,4}))?\s*(Minuten|Min\.?|Stunden?|Std\.?)/i);
         if (m) {
           const min = Number(m[2] || m[1]) * (/^st/i.test(m[3]) ? 60 : 1);
-          const tk = this._button(T`⏱ Timer ${min} min`, () => timer(min, tk), "button c-timer");
+          const tk = this._button(T`⏱ Timer ${min} min`, () => timer(min, i), "button c-timer");
+          stepTimer = { button: tk, step: i, min };
           sheet.append(tk);
         }
         sheet.append(this._notes(r, origin[i], draw));
@@ -2197,8 +2430,11 @@ class AppleFooodieCard extends HTMLElement {
       const bottom = this._el("div", "c-bottom");
       const to = this._button(T("‹ Back"), () => go_to(-1), "button c-large"); to.disabled = i === 0;
       const before = this._button(i < n - 1 ? T("Next ›") : i === n - 1 ? T("Done ✓") : T("Close"), () => (i < n ? go_to(1) : end_date()), "button c-large blue");
-      bottom.append(to, before);
+      timerBar = this._el("div", "c-timers");
+      bottom.append(to, timerBar, before);
       k.append(bottom);
+      paintTimers();
+      if (focused && focused.chip.isConnected) focused.chip.focus();
     };
     draw();
     syncCooking("open", i);
@@ -2930,6 +3166,7 @@ class AppleFooodieCard extends HTMLElement {
     const ul = this._el("ul");
     const fill = (f) => {
       ul.replaceChildren();
+      note.hidden = !(this._vl || []).some((v) => v.kind === "allergy");      // only for people with allergies
       for (const z of r.ingredients) {
         if (this._about(z)) { ul.append(this._zLi(z, f)); continue; }
         const li = this._el("li", null, this._scale(z, f));
@@ -2938,6 +3175,7 @@ class AppleFooodieCard extends HTMLElement {
         ul.append(li);
       }
     };
+    const note = this._el("div", "small allergy-note", T(FOOODIE_ALLERGY_NOTE));
     this._myPreferences().then(() => fill(r.id ? this._factor(r) : 1));
     if (r.id && r.ingredients.length) {
       const choice = this._portionsChoice(r, fill);
@@ -2946,7 +3184,7 @@ class AppleFooodieCard extends HTMLElement {
       ul._refreshServings = () => { choice._reveal(); fill(this._factor(r)); };
     }
     fill(r.id ? this._factor(r) : 1);
-    target.append(zkopf, ul);
+    target.append(zkopf, ul, note);
     target.append(this._el("h4", null, T("Method")));
     const ol = this._el("ol");
     const shown = this._recipeSteps(r);
@@ -2958,6 +3196,7 @@ class AppleFooodieCard extends HTMLElement {
       ol.append(li);
     });
     target.append(ol);
+    for (const x of r.view_info || []) target.append(this._el("div", "small step-info", x));   // trivia: no step to cook
     if (r.source) { const a = this._el("a", "link", T("Open original page ↗")); a.href = r.source; a.target = "_blank"; a.rel = "noopener"; target.append(a); }
     if (r.id && r.status !== "preview") {
       target.append(this._el("h4", null, T("Notes & comments")));
@@ -3054,7 +3293,9 @@ class AppleFooodieCard extends HTMLElement {
         source: source.value.trim(), ingredients: ingredientsRead(), steps: lines(sch) };
       const fresh = await this._run(() => this._api(newCreate ? "recipe/new" : `recipe/${r.id}/edit`, data));
       if (!fresh) return;
-      this._rcache[fresh.id] = fresh; this._rz = null; this._message(newCreate ? T("Recipe created – add a picture?") : T("Recipe saved"));
+      // a view without its notes (they could not be read just now): shown, but read again when opened next time
+      if (fresh.view_incomplete) delete this._rcache[fresh.id]; else this._rcache[fresh.id] = fresh;
+      this._rz = null; this._message(newCreate ? T("Recipe created – add a picture?") : T("Recipe saved"));
       done(fresh);
     }, "button blue"), this._button(T("Cancel"), () => done(r), "button"));
     target.append(z);
@@ -3231,10 +3472,12 @@ class AppleFooodieCard extends HTMLElement {
     if (!this._c.direct || !this._may || this._welcomeShown) return;
     await this._rememberLoad();
     const s = window.__fooodieRemembered;
-    if (!s || s.welcome || this.shadowRoot.querySelector(".level .dialog")) return;
+    if (!s || s.welcome || this._levelOpen()) return;
     this._welcomeShown = true;
     const own = await this._myPreferences(true);
-    if (own.length) { this._mem("welcome", true); return; }
+    if (own.some((p) => p.kind === "allergy")) { this._mem("welcome", true); return; }     // only "don't like" entries: still ask
+    // the swipe vote (or anything else) may have opened while the preferences loaded: do not replace it, ask on a later load
+    if (this._levelOpen()) { this._welcomeShown = false; return; }
     this._show("welcome");
   }
 
@@ -3258,8 +3501,18 @@ class AppleFooodieCard extends HTMLElement {
 
   async _myPreferences(fresh) {
     if (!this._c.direct) { this._vl = []; return []; }                // only in the sidebar – there it is certain who you are
-    if (!this._vl || fresh) { try { this._vl = (await this._api("preferences")).owned; } catch (e) { this._vl = []; } }
+    if (!this._vl || fresh) { try { this._prefs(await this._api("preferences")); } catch (e) { this._vl = []; this._vu = []; } }
     return this._vl;
+  }
+  _prefs(r) { this._vl = r.owned; this._vu = r.unreadable || []; }      // unreadable: only id and kind (key lost)
+  _unreadableLines(kind, again) {
+    return (this._vu || []).filter((e) => e.kind === kind).map((e) => {
+      const z = this._el("div", "line");
+      z.append(this._el("div", "v-name small", T("not readable – please remove and enter again")), this._button(T("Remove"), async () => {
+        const r = await this._run(() => this._api("preferences/away", { id: e.id, unreadable: true }), false); if (r) { this._prefs(r); again(r.owned); }
+      }, "button small"));
+      return z;
+    });
   }
   _myHits(ingredient) {
     const norm = (t) => (t || "").toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss").replace(/[^a-z0-9 ]/g, "");
@@ -3267,7 +3520,8 @@ class AppleFooodieCard extends HTMLElement {
     let kind = null;
     for (const v of this._vl || []) {
       const n = norm(v.value), stem = n.length > 4 ? n.slice(0, Math.max(4, n.length - 2)) : n;
-      if (stem && z.includes(stem)) { if (v.kind === "allergy") return "allergy"; kind = "dislike"; }
+      const hit = v.match ? fooodieAllergenHit(v, ingredient) : stem && z.includes(stem);
+      if (hit) { if (v.kind === "allergy") return "allergy"; kind = "dislike"; }
     }
     return kind;
   }
@@ -3519,6 +3773,7 @@ AppleFooodieCard.prototype._f_preferences = async function () {
   const f = this._window(T("My allergies & preferences"));
   f.append(this._el("div", "small", T("Only you see this list. It is stored encrypted. The AI plan never picks anything with your ")
     + T("allergies and less often what you don't like; the others only see “not suitable for everyone” – without names. It is highlighted for you in recipes.")));
+  f.append(this._el("div", "small allergy-note", T(FOOODIE_ALLERGY_NOTE)));
   const items = this._el("div", "list"); f.append(items);
   const render_view = (owned) => {
     items.replaceChildren();
@@ -3528,11 +3783,12 @@ AppleFooodieCard.prototype._f_preferences = async function () {
       for (const e of there) {
         const z = this._el("div", "line");
         z.append(this._el("div", "v-name", e.value), this._button(T("Remove"), async () => {
-          const r = await this._run(() => this._api("preferences/away", { id: e.id }), false); if (r) { this._vl = r.owned; render_view(r.owned); }
+          const r = await this._run(() => this._api("preferences/away", { id: e.id }), false); if (r) { this._prefs(r); render_view(r.owned); }
         }, "button small"));
         items.append(z);
       }
-      if (!there.length) items.append(this._el("div", "small", T("– nothing entered –")));
+      const lost = this._unreadableLines(kind, render_view); items.append(...lost);
+      if (!there.length && !lost.length) items.append(this._el("div", "small", T("– nothing entered –")));
     }
   };
   render_view(await this._myPreferences(true));
@@ -3542,7 +3798,7 @@ AppleFooodieCard.prototype._f_preferences = async function () {
   const choice = this._segment([["allergy", T("Allergy")], ["dislike", T("I don't like")]], kind, (w) => { kind = w; });
   const extra = this._button(T("Add"), async () => {
     const r = await this._run(() => this._api("preferences", { kind, value: value.value.trim() }), false);
-    if (r) { value.value = ""; this._vl = r.owned; render_view(r.owned); this._ts = 0; this._dataState = null; this._load(); }
+    if (r) { value.value = ""; this._prefs(r); render_view(r.owned); this._ts = 0; this._dataState = null; this._load(); }
   }, "button blue");
   value.addEventListener("keydown", (e) => { if (e.key === "Enter") extra.click(); });
   fresh.append(value, choice, extra);
@@ -3550,7 +3806,36 @@ AppleFooodieCard.prototype._f_preferences = async function () {
 };
 
 // Welcome: allergies on the first ever start of a person (common ones as one-tap chips, anything else typed in)
-const FOOODIE_ALLERGENS = ["nuts", "peanuts", "gluten", "milk", "eggs", "fish", "shellfish", "soy", "celery", "mustard", "sesame"];
+const FOOODIE_ALLERGENS = ["nuts", "peanuts", "gluten", "milk", "eggs", "fish", "shellfish", "soy", "celery", "mustard", "sesame", "lupin", "sulphites"];
+// Shown wherever allergies are entered or highlighted: matching only sees the words of the ingredient list
+const FOOODIE_ALLERGY_NOTE = "Fooodie only recognises allergens by the words in the ingredient list. It can miss some – e.g. in ready-made products, under unusual names, with typos, or as traces. Always check the ingredients and packaging yourself. We accept no responsibility.";
+// A common allergen: the server sends its words with the entry (v.match, from allergens.py) – matched exactly like
+// allergens.Group.hits there: folded text, look-alikes (v.match.skip) cut out, words anywhere, "whole" only as a word.
+const fooodieFold = (t) => String(t || "").toLowerCase().normalize("NFKD").replace(/ß/g, "ss").replace(/œ/g, "oe").replace(/æ/g, "ae")
+  .replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+// exclusions as in allergens.Group: whole word plus an inflection ending; *word: also at the end of a compound (suffix), *word*: anywhere (inner)
+const fooodieSkip = (m, esc) => {   // no lookbehind: Safari before 16.4 cannot compile it
+  const parts = [];
+  const end = "(?:e|n|s|en|er|es|ns|ern|nen)?(?= )";
+  if (m.skip.length) parts.push(" (?:" + m.skip.map(esc).join("|") + ")" + end);
+  if ((m.suffix || []).length) parts.push("(?:" + m.suffix.map(esc).join("|") + ")" + end);
+  if ((m.inner || []).length) parts.push(m.inner.map(esc).join("|"));
+  return parts.length ? new RegExp(parts.join("|"), "g") : null;
+};
+const fooodieAllergenHit = (v, text) => {
+  if (!v._re) {
+    const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = v.match;
+    v._re = { skip: fooodieSkip(m, esc),
+      hit: new RegExp([...m.words.map(esc), ...m.whole.map((w) => " " + esc(w) + " ")].join("|")) };
+  }
+  // each part of the line on its own (as allergens.SEPARATORS): “coconut + milk” must not fold into “coconut milk”
+  return String(text || "").split(/[+,;/&|()[\]\n]/).some((part) => {
+    let t = " " + fooodieFold(part) + " ";
+    if (v._re.skip) t = t.replace(v._re.skip, " ");
+    return v._re.hit.test(t);
+  });
+};
 AppleFooodieCard.prototype._f_welcome = async function () {
   this._mem("welcome", true);                 // shown once – everything can be changed later in the menu
   const f = this._window(T("Welcome to Fooodie"));
@@ -3562,16 +3847,17 @@ AppleFooodieCard.prototype._f_welcome = async function () {
     for (const e of al) {
       const z = this._el("div", "line");
       z.append(this._el("div", "v-name", e.value), this._button(T("Remove"), async () => {
-        const r = await this._run(() => this._api("preferences/away", { id: e.id }), false); if (r) { this._vl = r.owned; show(r.owned); }
+        const r = await this._run(() => this._api("preferences/away", { id: e.id }), false); if (r) { this._prefs(r); show(r.owned); }
       }, "button small"));
       mine.append(z);
     }
-    if (!al.length) mine.append(this._el("div", "small", T("– nothing entered –")));
+    const lost = this._unreadableLines("allergy", show); mine.append(...lost);
+    if (!al.length && !lost.length) mine.append(this._el("div", "small", T("– nothing entered –")));
   };
   const add = async (value) => {
     if (!value) return;
     const r = await this._run(() => this._api("preferences", { kind: "allergy", value }), false);
-    if (r) { this._vl = r.owned; show(r.owned); this._ts = 0; this._dataState = null; }
+    if (r) { this._prefs(r); show(r.owned); this._ts = 0; this._dataState = null; }
   };
   f.append(this._el("h4", null, T("Common allergies – tap to add:")));
   const chips = this._el("div", "row");
@@ -3584,7 +3870,7 @@ AppleFooodieCard.prototype._f_welcome = async function () {
   const plus = this._button(T("Add"), () => { const v = value.value.trim(); value.value = ""; add(v); }, "button");
   value.addEventListener("keydown", (e) => { if (e.key === "Enter") plus.click(); });
   other.append(value, plus);
-  f.append(chips, other, mine, this._el("div", "small", T("You can change this any time in the menu under “🥜 My allergies & preferences” – also what you don't like.")));
+  f.append(chips, other, mine, this._el("div", "small allergy-note", T(FOOODIE_ALLERGY_NOTE)), this._el("div", "small", T("You can change this any time in the menu under “🥜 My allergies & preferences” – also what you don't like.")));
   show(await this._myPreferences(true));
   const end = this._el("div", "row bottom");
   end.append(this._button(T("✓ Done"), () => { this._to(); this._load(); }, "button blue"),
@@ -4565,7 +4851,9 @@ a.button { color: inherit; text-decoration:none; display:inline-block; }
 .v-row.low { border-color: rgba(255,69,58,.55); }
 .banner.soon { background-color: rgba(255,159,10,.14); border-color: rgba(255,159,10,.45); }
 .chip.red { background-color: rgba(255,69,58,.3); border-color: rgba(255,69,58,.55); }
-.cook { position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; gap:14px; padding:18px clamp(14px, 4vw, 48px) 22px;
+/* the iPhone status bar and home bar lie over the page (HA app): keep the header and the buttons clear of them */
+.cook { position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; gap:14px; box-sizing:border-box;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) clamp(14px, 4vw, 48px) calc(22px + env(safe-area-inset-bottom, 0px));
   background: var(--ha-card-background, var(--card-background-color, rgba(28,28,30,.85)));
   -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%); color: var(--ef-text); font-family: var(--ef-font); }
 .c-head { display:flex; align-items:center; gap:10px; } .c-title { flex:1; font-size:18px; font-weight:700; }
@@ -4587,12 +4875,15 @@ a.button { color: inherit; text-decoration:none; display:inline-block; }
 .c-timer { font-size:18px; padding:12px 20px; } .c-timer.alarm { background-color: rgba(255,69,58,.5); animation: puls 1s infinite; }
 @keyframes puls { 50% { transform: scale(1.06); } }
 .c-bottom { display:flex; gap:12px; } .c-large { flex:1; text-align:center; padding:18px; font-size:19px; }
+.c-timers { display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:flex-end; } .c-timers:empty { display:none; }
+.c-bottom .c-chip { padding:8px 12px; font-size:15px; font-variant-numeric:tabular-nums; background-color: rgba(255,159,10,.22); border-color: rgba(255,159,10,.5); }
+.c-bottom .c-chip.alarm { background-color: rgba(255,69,58,.5); animation: puls 1s infinite; }
 .c-close { flex:0 0 52px; width:52px; min-height:48px; padding:0; border-radius:16px; font-size:20px; }
 .c-large:disabled { opacity:.35; }
 @media (max-width: 700px) { .c-middle { flex-direction:column; } .c-ingr { flex:none; max-height:35vh; } }
 /* phone in portrait: wrap the header (title on its own line), ingredients/picture smaller, so that the step text stays visible */
 @media (max-width: 600px) and (orientation: portrait) {
-  .cook { gap:10px; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .cook { gap:10px; padding:calc(12px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
   .c-head { flex-wrap:wrap; gap:8px; } .c-title { flex:1 1 calc(100% - 52px); order:-2; font-size:19px; line-height:1.2; }
   .c-head .closed { order:-1; } .c-head .button { padding:8px 12px; font-size:14px; } .c-head .p-number { min-width:84px; }
   .c-middle { gap:12px; } .c-ingr { max-height:24vh; font-size:15px; line-height:1.5; padding:10px 10px 10px 28px; }
@@ -4602,7 +4893,7 @@ a.button { color: inherit; text-decoration:none; display:inline-block; }
 }
 /* phone in landscape (turned or via the “Landscape” button): compact header in one line, ingredients left, step right (scrolls on its own) */
 @media (orientation: landscape) and (max-height: 520px) {
-  .cook { gap:8px; padding:8px max(14px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  .cook { gap:8px; padding:calc(8px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
   .c-head { flex-wrap:nowrap; gap:8px; } .c-title { order:0; flex:1 1 auto; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
   .c-head .closed { order:0; } .c-head .button { padding:6px 10px; font-size:13px; } .c-head .p-number { min-width:76px; font-size:14px; }
   .c-middle { flex-direction:row; gap:14px; overflow:hidden; }

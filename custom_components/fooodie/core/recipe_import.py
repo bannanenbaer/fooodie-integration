@@ -12,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import tempfile
 import threading
 import time
@@ -46,11 +47,14 @@ def nas_images():
     return d
 
 
-def regular_file(path):
-    """True only for a real file – never a link planted on the share (it could point at /data)."""
+def regular_file(path, folder=None):
+    """True only for a real file – never a link planted on the share (it could point at /data), dangling or not.
+    folder: a folder from open_folder to look the file name of path up in."""
     import stat
     try:
-        return stat.S_ISREG(os.lstat(path).st_mode)
+        if folder is None:
+            return stat.S_ISREG(os.lstat(path).st_mode)
+        return stat.S_ISREG(os.stat(os.path.basename(path), dir_fd=folder, follow_symlinks=False).st_mode)
     except OSError:
         return False
 
@@ -67,24 +71,62 @@ def read_regular(path, limit=60 * 1024 * 1024):
         return f.read(limit + 1)[:limit]
 
 
-def write_safely(path, data):
-    """Write bytes without following a link at the target name: new file next to it, then rename over it."""
-    tmp = "%s.%d.%s.tmp" % (path, os.getpid(), secrets.token_hex(4))     # own name per call: two threads, one picture
+# Linux: yes. os.replace and os.remove take dir_fd too, but CPython registers them as os.rename and os.unlink
+DIR_FD = {os.open, os.rename, os.unlink} <= os.supports_dir_fd and hasattr(os, "O_DIRECTORY")
+
+
+def open_folder(path, child=None, readable=False):
+    """A folder opened once (Linux): what is written relative to it stays in it, even if a name on the way to it is
+    swapped for a link later. child: a folder directly in path, opened without following a link (OSError if it is one).
+    readable: its list of names is needed too – otherwise O_PATH, so a folder one may write into but not list (0300)
+    works as before. None where the system cannot do this (Windows: tests)."""
+    if not DIR_FD:
+        return None
+    handle = getattr(os, "O_PATH", os.O_RDONLY)          # Linux: no read permission needed to write inside
+    fd = os.open(path, handle | os.O_DIRECTORY)
+    if child is None and not readable:
+        return fd
     try:
-        os.remove(tmp) if os.path.lexists(tmp) else None
-    except OSError:
-        pass
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o644)
+        return os.open(child or ".", (os.O_RDONLY if readable else handle) | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+    finally:
+        os.close(fd)
+
+
+def write_safely(path, data, mode=0o644, folder=None):
+    """Write bytes without following a link at the target name: new file next to it, then rename over it. The folder is
+    looked up once (open_folder) – both steps happen in it, even if its name is swapped for a link meanwhile.
+    data: bytes, or an open binary file that is copied in pieces (a large file never sits in memory whole).
+    folder: a folder from open_folder to write the file name of path into."""
+    own = folder is None and DIR_FD
+    if own:
+        folder = open_folder(os.path.dirname(path) or ".")
+    name = path if folder is None else os.path.basename(path)
+    at = {} if folder is None else {"dir_fd": folder}
+    tmp = "%s.%d.%s.tmp" % (name, os.getpid(), secrets.token_hex(4))     # own name per call: two threads, one picture
     try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        os.replace(tmp, path)          # replaces a planted link itself, never its target
-    except BaseException:
+        if folder is None:
+            try:
+                os.remove(tmp) if os.path.lexists(tmp) else None
+            except OSError:
+                pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0),
+                     mode, **at)
         try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        raise
+            with os.fdopen(fd, "wb") as f:
+                if isinstance(data, (bytes, bytearray, memoryview)):
+                    f.write(data)
+                else:
+                    shutil.copyfileobj(data, f)
+            os.replace(tmp, name, **({} if folder is None else {"src_dir_fd": folder, "dst_dir_fd": folder}))
+        except BaseException:          # the replace above replaces a planted link itself, never its target
+            try:
+                os.remove(tmp, **at)
+            except OSError:
+                pass
+            raise
+    finally:
+        if own:
+            os.close(folder)
 
 
 def free_mb(path):
@@ -121,6 +163,8 @@ def _save(in_, name, **kw):
     import io
     target = write_folder()
     b = io.BytesIO()
+    in_ = in_.copy()
+    in_.info = {}                           # no comment or other data of the page's picture: it could reach a printer (F8)
     in_.save(b, "JPEG", **kw)
     write_safely(os.path.join(target, name), b.getvalue())
     for d in (IMAGES, nas_images()):
@@ -195,7 +239,12 @@ def _faq(name):
     return n.endswith("?") or bool(_FAQ_HEADING.fullmatch(n))
 
 
-_FAQ_HEADING = re.compile(r"(?i)(faqs?|häufig(e| gestellte) fragen|fragen (und|&) antworten|(frequently asked )?questions( (and|&) answers)?)\W*")
+# in the languages of the app, also with a topic ("Häufig gestellte Fragen zum Rezept", "FAQ: Lagerung")
+_FAQ_HEADING = re.compile(
+    r"(?i)(faqs?|häufig(e| gestellte) fragen|fragen (und|&) antworten|(frequently asked )?questions( (and|&) answers)?"
+    r"|questions fréquentes|foire aux questions|questions (et|&) réponses|preguntas frecuentes|preguntas (y|&) respuestas"
+    r"|veel ?gestelde vragen|vragen (en|&) antwoorden|domande frequenti|domande (e|&) risposte)"
+    r"(\s*[:–-]\s*\S.*|\s+(zu[mr]?|über|about|on|for|sur|de|du|des|sobre|del?|over|bij|su|sul|sull[aoe]|sui|sugli|per|di)\s.*)?\W*")
 
 
 def _steps(x):
@@ -484,8 +533,12 @@ def _large_url(u):
     return [m.group(1) + m.group(2), u] if m else [u]
 
 
-def _step_images_load(ctx, urls, referer):
-    """Fetch step pictures through the network guard (every redirect checked), at most 30 MB together."""
+IMPORT_TIME = 300                 # seconds a whole import may spend fetching (page, pictures, step pictures)
+
+
+def _step_images_load(ctx, urls, referer, until=None):
+    """Fetch step pictures through the network guard (every redirect checked), at most 30 MB together and none after
+    `until` (the end of the whole import: a slow picture server must not hold the import queue for hours, F11)."""
     res, total = [], 0
     for u in urls[:20]:
         b = None
@@ -493,7 +546,8 @@ def _step_images_load(ctx, urls, referer):
             if total > 30 * 1024 * 1024:
                 break
             try:
-                content, field_type, _end = net.fetch(candidate, {"Referer": referer}, timeout=20, max_bytes=8 * 1024 * 1024)
+                content, field_type, _end = net.fetch(candidate, {"Referer": referer}, timeout=20, max_bytes=8 * 1024 * 1024,
+                                                      until=until)
                 if len(content) > 1000 and "image" in (field_type or "image"):
                     b = content
                     total += len(b)
@@ -541,9 +595,146 @@ def step_images_by_page(url, steps, main_image_present=False):
 _BROWSER_INFO: list[int] = []
 
 
-def _awake(route):
-    """Every request of the page in the import browser: public targets only. The app checks redirects itself (Chromium would
-    otherwise follow them unchecked) and fetches simple http requests itself from the checked address (no DNS rebinding)."""
+def _browser_headers(abbr):
+    """Answer headers for route.fulfill: repeated Set-Cookie fields stay apart (Playwright takes them one per line),
+    other repeated fields are joined; length and transfer encoding are set anew."""
+    out: dict[str, str] = {}
+    for a, b in abbr:
+        k = a.lower()
+        if k in ("transfer-encoding", "content-length", "content-encoding"):
+            continue
+        out[k] = out[k] + ("\n" if k == "set-cookie" else ", ") + b if k in out else b   # Set-Cookie and set-cookie are one
+    return out
+
+
+def _plain_body(abbr, content, limit=20 * 1024 * 1024):
+    """The body as the browser must get it: a server that compressed it although we asked for none (gzip, deflate) is
+    unpacked here – at most `limit` bytes, a bomb stays one. Another encoding: ValueError (not loaded)."""
+    import zlib
+    kind = next((b.strip().lower() for a, b in abbr if a.lower() == "content-encoding"), "identity")
+    if kind in ("", "identity"):
+        return content
+    if kind not in ("gzip", "x-gzip", "deflate"):
+        raise ValueError("unknown content encoding")
+    if "gzip" in kind:
+        return _gunzip(content, limit)
+    d = zlib.decompressobj(15)
+    try:
+        out = d.decompress(content, limit + 1)
+    except zlib.error:
+        d = zlib.decompressobj(-15)                  # deflate without its zlib header, as some servers send it
+        try:
+            out = d.decompress(content, limit + 1)
+        except zlib.error:
+            raise ValueError("broken compression") from None
+    if len(out) > limit or d.unconsumed_tail:
+        raise ValueError("response too large")
+    return out
+
+
+GZIP_MEMBERS = 64          # real servers send one member; thousands of empty ones would only cost work
+GZIP_CHUNK = 64 * 1024
+_DATA = re.compile(rb"[^\0]")
+
+
+def _gunzip(content, limit):
+    """A gzip answer of one or more members, zero padding between and after them allowed (as gzip.decompress does).
+    The input is fed in pieces, so a member's leftover is never more than one piece: the work grows with the size of
+    the answer, not with the number of members squared. At most `limit` bytes out and GZIP_MEMBERS members, otherwise
+    ValueError; a last member cut short keeps what it gave (as before)."""
+    import zlib
+    view, pos, out, size, members = memoryview(content), 0, [], 0, 0
+    while pos < len(view):
+        if members:
+            m = _DATA.search(content, pos)               # zero padding after a member
+            if not m:
+                break
+            pos = m.start()
+        members += 1
+        if members > GZIP_MEMBERS:
+            raise ValueError("too many gzip members")
+        d = zlib.decompressobj(31)
+        while not d.eof and pos < len(view):
+            data: bytes | memoryview = view[pos:pos + GZIP_CHUNK]
+            pos += len(data)
+            while data:
+                try:
+                    part = d.decompress(data, limit + 1 - size)
+                except zlib.error:
+                    raise ValueError("broken compression") from None
+                out.append(part)
+                size += len(part)
+                if size > limit:
+                    raise ValueError("response too large")
+                data = d.unconsumed_tail
+        pos -= len(d.unused_data)                         # the next member starts here
+    return b"".join(out)
+
+
+REDIRECTS = 20                   # as many as Chromium follows itself: a chain it loaded still loads
+
+
+ROUNDS = 5                       # chains the page starts on its own while loading, after the first one
+
+
+def _split(url):
+    """Address and #fragment, split at the first # as the browser has them (urldefrag rebuilds and drops an empty ?)."""
+    here, _sep, fragment = url.partition("#")
+    return here, fragment
+
+
+def _settle(p, moved, answer):
+    """The page answered with a redirect (_awake): open the checked next address, as often as this chain goes on –
+    at most REDIRECTS steps, as many as Chromium follows itself. -> the answer of the page now shown."""
+    steps = 0
+    while True:
+        here, fragment = _split(p.url)                    # the browser keeps a #fragment, the request not
+        target = moved.pop(here, None)
+        if target is None:
+            return answer
+        steps += 1
+        if steps > REDIRECTS:
+            raise RuntimeError(_('The page redirects too often – check the link.'))
+        # resolved by the browser itself, in the empty page of the redirect: its rules, not urljoin's (an empty ?
+        # or #, spaces around the value) – then checked again before anything is asked from it
+        step = p.evaluate("([t, b]) => new URL(t, b).href", [target, here])
+        if urllib.parse.urlsplit(step).scheme not in ("http", "https") or net.internal(step):
+            raise RuntimeError(_('Addresses in the local network are not imported.'))
+        if "#" not in target and fragment:
+            step += "#" + fragment               # a target without a fragment keeps the old one (RFC 9110 10.2.2)
+        answer = p.goto(step, wait_until="domcontentloaded", timeout=45000)
+        if answer is None and _split(step)[0] == here:
+            # only the #fragment differs: goto just scrolls and asks nothing (answer None) – the address is loaded
+            # anew, now with the cookies the redirect set (a cookie gate that sends back to itself)
+            answer = p.reload(wait_until="domcontentloaded", timeout=45000)
+
+
+class Moves(dict):
+    """The import page's redirects: {address: its Location} (_awake records, _settle resolves, checks and opens). page: the import
+    page – another page of the browser (a popup) never puts a step here; its redirects are not loaded."""
+    page: typing.Any = None
+
+
+def _main_frame_navigation(req, moved):
+    """A navigation of the import page itself (not a frame, not another page of the browser)."""
+    from playwright.sync_api import Error as PlaywrightError
+    try:
+        own = getattr(moved, "page", None)
+        return req.is_navigation_request() and req.frame.parent_frame is None and (own is None or req.frame.page is own)
+    except PlaywrightError:              # a request without a frame (service worker): no page of its own
+        return False
+
+
+def _awake(route, until=None, moved=None):
+    """Every request of the page in the import browser: public targets only, fetched from the checked address (no DNS
+    rebinding). A redirect is never handed to Chromium – it followed every further step on its own, so neither the
+    next address nor a later redirect (into the home network, say) came back here to be checked:
+    - the page itself (main frame): its redirect is answered with an empty page carrying that step's cookies, and the
+      checked next address goes into moved {address: next address}; the import opens it itself (_settle), so the
+      browser really is on the final address, with its own URL, base and cookie rules;
+    - anything else (scripts, data, pictures, frames): a redirect is not loaded. Following it here would serve the
+      final answer under the first address (wrong base for relative imports, wrong origin and cookie scope); the
+      recipe pictures are fetched by the app itself, with every redirect checked (net.fetch)."""
     from playwright.sync_api import Error as PlaywrightError
     req = route.request
     u = req.url
@@ -552,21 +743,30 @@ def _awake(route):
     try:
         if req.resource_type in ("media", "font") or net.internal(u):
             return route.abort()
-        if u.startswith("http:"):
-            if req.method != "GET":
-                return route.abort()
-            header = {k: v for k, v in req.headers.items() if k.lower() in ("accept", "accept-language", "referer", "cookie", "user-agent")}
-            status, abbr, content = net.request(u, header, timeout=30, max_bytes=20 * 1024 * 1024)
-            target = next((b for a, b in abbr if a.lower() == "location"), None)
-            answer = {"status": status, "body": content,
-                       "headers": {a: b for a, b in abbr if a.lower() not in ("content-encoding", "transfer-encoding", "content-length")}}
-        else:
-            a = route.fetch(max_redirects=0, timeout=30000)        # https: the certificate protects against rebound names
-            target = a.headers.get("location")
-            answer = {"response": a}
-        if target and net.internal(urllib.parse.urljoin(u, target)):
+        # http and https alike through net.request: the checked address, no compression (a gzip bomb stays a few MB),
+        # at most 20 MB a response (route.fetch had no limit and unpacked whatever came, F6)
+        if req.method != "GET":
             return route.abort()
-        return route.fulfill(**answer)
+        page = moved is not None and _main_frame_navigation(req, moved)
+        if page:
+            moved.pop(u, None)               # a new answer for this address: an older next step no longer counts
+        # all_headers(): with the cookies the browser would send for this address (request.headers leaves them out)
+        header = {k: v for k, v in req.all_headers().items() if k.lower() in ("accept", "accept-language", "referer", "cookie", "user-agent")}
+        left = (until - time.monotonic()) if until is not None else 90.0     # never past the end of the import
+        if left <= 0:
+            return route.abort()
+        status, abbr, content = net.request(u, header, timeout=min(30.0, max(1.0, left)), max_bytes=20 * 1024 * 1024,
+                                            until=until)
+        target = next((b for a, b in abbr if a.lower() == "location"), None)
+        if 300 <= status < 400 and target:
+            target = target.strip(" \t")        # HTTP allows spaces and tabs around the value
+            step = urllib.parse.urljoin(u, target)              # a first check; _settle checks what the browser resolves
+            if not page or urllib.parse.urlsplit(step).scheme not in ("http", "https") or net.internal(step):
+                return route.abort()
+            moved[u] = target
+            kept = {k: v for k, v in _browser_headers(abbr).items() if k == "set-cookie"}
+            return route.fulfill(status=200, body=b"", headers={**kept, "content-type": "text/html"})
+        return route.fulfill(status=status, body=_plain_body(abbr, content), headers=_browser_headers(abbr))
     except (OSError, ValueError, http.client.HTTPException, PlaywrightError):      # when in doubt, do not load
         try:
             route.abort()
@@ -682,6 +882,7 @@ def page_load_direct(url, steps=None, still=False, only_page=False):
     pages with bot protection (e.g. REWE, EDEKA) block it – then “Paste recipe text” remains."""
     from playwright.sync_api import Error as PlaywrightError, sync_playwright
     with BROWSER, sync_playwright() as pw:
+        until = time.monotonic() + IMPORT_TIME      # from now on, not while waiting for the browser: page and pictures
         # The browser gets no credentials (HA token, AI key) – in case a page ever breaks out of it
         without = ("SUPERVISOR_TOKEN", "HASSIO_TOKEN", "GEMINI_KEY", "CLAUDE_KEY", "FOOODIE_PREFERENCES_KEY")
         kw = {"args": ["--disable-gpu", "--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
@@ -701,12 +902,16 @@ def page_load_direct(url, steps=None, still=False, only_page=False):
                                 service_workers="block")      # service workers bypassed the check
             # The page (and its JavaScript) must not reach anything in the local network: not the app itself, not HA,
             # not the Supervisor, no other devices – only public addresses
-            ctx.route("**/*", _awake)
+            moved = Moves()                        # the page's redirects: {address: checked next address} (_awake)
+            ctx.route("**/*", lambda route: _awake(route, until, moved))
             ctx.route_web_socket(re.compile(r".*"), lambda ws: ws.close())      # never WebSockets (they bypassed the check)
-            ctx.add_init_script("delete window.WebTransport; delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection;")
+            # SharedWorker: its requests are not routed through _awake (F9)
+            ctx.add_init_script("delete window.WebTransport; delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection;"
+                                " delete window.SharedWorker;")
             if net.internal(url):
                 raise RuntimeError(_('Addresses in the local network are not imported.'))
             p = ctx.new_page()
+            moved.page = p
             if not still:
                 report(15, _('Loading page …'))
             try:
@@ -716,10 +921,16 @@ def page_load_direct(url, steps=None, still=False, only_page=False):
                     raise
                 time.sleep(3)
                 answer = p.goto(url, wait_until="domcontentloaded", timeout=45000)
-            try:
-                p.wait_for_load_state("networkidle", timeout=12000)
-            except PlaywrightError:          # some pages keep loading forever
-                pass
+            answer = _settle(p, moved, answer)            # the page redirected: the next, checked address
+            for _round in range(ROUNDS):         # a page that keeps going on to redirecting addresses is read as it is
+                try:
+                    p.wait_for_load_state("networkidle", timeout=12000)
+                except PlaywrightError:          # some pages keep loading forever
+                    pass
+                later = _settle(p, moved, answer)         # the page went on to an address that redirects, own chain
+                if later is answer:
+                    break
+                answer = later                   # the page now shown gets its own wait before it is read
             title = p.title()
             text = p.inner_text("body")
             status = answer.status if answer else 0
@@ -730,15 +941,18 @@ def page_load_direct(url, steps=None, still=False, only_page=False):
                 raise RuntimeError(_('Page not found (HTTP %d) – check the link.') % status)
             if not still:
                 report(40, _('Reading recipe …'))
-            blocks = p.eval_on_selector_all('script[type="application/ld+json"]',
-                                             "e => e.slice(0, 50).map(x => (x.textContent || '').slice(0, 2000000))")
+            # the recipe data and the address of the page it came from, read in one go: a page that goes on meanwhile
+            # cannot lend its address (and later its step pictures) to the data of the page before
+            final, blocks = p.eval_on_selector_all('script[type="application/ld+json"]',
+                                                   "e => [location.href, e.slice(0, 50).map(x => (x.textContent || '').slice(0, 2000000))]")
             og = p.eval_on_selector_all('meta[property="og:image"]', "e => e.map(x => x.content)")
-            final = p.url
             r = off_jsonld(blocks)
             try:
                 page = _small(p.evaluate(_as_json(HTML_RECIPE_JS)))
             except PlaywrightError:
                 page = None
+            if _split(p.url)[0] != _split(final)[0]:
+                page = None                      # the page went on meanwhile: its text is not this recipe's
             if only_page:
                 return {"page": page or {}}
             image_url = (r or {}).get("image_url") or (og[0] if og else None)
@@ -752,21 +966,23 @@ def page_load_direct(url, steps=None, still=False, only_page=False):
                     try:
                         p.evaluate("window.scrollTo(0, document.body.scrollHeight)")   # pictures that only load when scrolling
                         p.wait_for_timeout(1200)
-                        dom = _small(p.evaluate(_as_json(STEP_IMAGE_JS, True), base))
+                        # the page may have gone on meanwhile (a redirect gets the empty page of _awake): pictures are
+                        # read only from the recipe page that was read above (a #fragment of its own may change)
+                        dom = _small(p.evaluate(_as_json(STEP_IMAGE_JS, True), base)) if _split(p.url)[0] == _split(final)[0] else None
                     except PlaywrightError:
                         dom = None
                 urls = step_image_urls(base, ld_pairs, dom, image_url)
                 if any(urls):
                     if not still:
                         report(46, _('Loading step pictures …'))
-                    step_images = _step_images_load(ctx, urls, final)
+                    step_images = _step_images_load(ctx, urls, final, until)
             if still:
                 return {"step_images": step_images, "steps_base": base}
             image = None
             if image_url:
                 report(48, _('Loading picture …'))
                 try:
-                    image = net.fetch(image_url, {"Referer": final}, timeout=20, max_bytes=15 * 1024 * 1024)[0]
+                    image = net.fetch(image_url, {"Referer": final}, timeout=20, max_bytes=15 * 1024 * 1024, until=until)[0]
                 except (OSError, ValueError, http.client.HTTPException):
                     image = None
             return {"recipe": r, "text": text, "title": title, "image": image, "url": final, "page": page,
@@ -854,8 +1070,10 @@ def page_load_plain(url, steps=None, still=False, only_page=False):
     if not still:
         report(15, _('Loading page …'))
     import urllib.error
+    until = time.monotonic() + IMPORT_TIME
     try:
-        raw, field_type, final = net.fetch(url, {"Accept": "text/html,application/xhtml+xml"}, timeout=30, max_bytes=8 * 1024 * 1024)
+        raw, field_type, final = net.fetch(url, {"Accept": "text/html,application/xhtml+xml"}, timeout=30, max_bytes=8 * 1024 * 1024,
+                                           until=until)
     except urllib.error.HTTPError as e:
         if e.code in (401, 402, 403, 429):
             raise Locked(_('The site blocks automatic downloads (bot protection). Please open the recipe in your own browser, select all, '
@@ -887,14 +1105,14 @@ def page_load_plain(url, steps=None, still=False, only_page=False):
         if any(urls):
             if not still:
                 report(46, _('Loading step pictures …'))
-            step_images = _step_images_load(None, urls, final)
+            step_images = _step_images_load(None, urls, final, until)
     if still:
         return {"step_images": step_images, "steps_base": base}
     image = None
     if image_url:
         report(48, _('Loading picture …'))
         try:
-            image = net.fetch(image_url, {"Referer": final}, timeout=20, max_bytes=15 * 1024 * 1024)[0]
+            image = net.fetch(image_url, {"Referer": final}, timeout=20, max_bytes=15 * 1024 * 1024, until=until)[0]
         except (OSError, ValueError, http.client.HTTPException):
             image = None
     return {"recipe": r, "text": text, "title": title, "image": image, "url": final, "page": None,
@@ -986,11 +1204,11 @@ def import_recipe(url):
     return r
 
 
-def image_load(url):
+def image_load(url, until=None):
     """Fetch the recipe picture from the picture address (public picture servers); if that fails, go without a picture.
-    Through the network guard: every redirect is checked, nothing in the local network."""
+    Through the network guard: every redirect is checked, nothing in the local network; nothing after `until`."""
     try:
-        data = net.fetch(url, timeout=15, max_bytes=10 * 1024 * 1024)[0]
+        data = net.fetch(url, timeout=15, max_bytes=10 * 1024 * 1024, until=until)[0]
         return data or None
     except (OSError, ValueError, http.client.HTTPException):
         return None
@@ -1006,14 +1224,15 @@ def off_pasted(text, url=None):
         m = re.match(r"^(https?://\S+)\s", text)
         url = (r or {}).get("url") or (m.group(1) if m else None)
     image_url = (r or {}).get("image_url")
+    until = time.monotonic() + IMPORT_TIME          # all its pictures together, not 21 × 6 hops × 60 s (F12)
     r, hint = _off_source(r, text if not r else "", None)
     r["source"] = url
     if image_url:
         report(85, _('Loading picture …'))
-    r["image"] = image_load(image_url) if image_url else None
+    r["image"] = image_load(image_url, until) if image_url else None
     if r.get("step_image_urls") and any(r["step_image_urls"]):          # bookmarklet: step pictures from the recipe data
         urls = step_image_urls(r["steps"], list(zip(r["steps"], r["step_image_urls"], strict=False)), None, image_url)
-        r["step_images"] = [image_load(u) if u else None for u in urls[:20]]
+        r["step_images"] = [image_load(u, until) if u else None for u in urls[:20]]
     r["hint"] = hint or (_('Taken over via the bookmarklet.') if image_url or url else _('Taken over from pasted text.'))
     return r
 
@@ -1032,7 +1251,15 @@ def off_images_with_ai(image_paths):
     """Second try: the image model reads the photo itself (if text recognition delivers too little)."""
     from . import read
     report(70, _('Image model is reading the photo …'))
-    res, source = ai.question_json(IMAGE_PROMPT, images=[read.jpeg_b64(p) for p in image_paths[:4]])
+    pictures = []
+    for p in image_paths[:4]:
+        try:
+            pictures.append(read.jpeg_b64(p))
+        except (ValueError, OSError):        # too large for the model (or unreadable): the other pictures are read
+            continue
+    if not pictures:
+        raise RuntimeError(_('No recipe recognised in the picture.'))
+    res, source = ai.question_json(IMAGE_PROMPT, images=pictures)
     if not res.get("recipe_found"):
         raise RuntimeError(_('No recipe recognised in the picture.'))
     r = {"title": plain_text(res.get("title")), "ingredients": [plain_text(z) for z in res.get("ingredients") or [] if plain_text(z)],
