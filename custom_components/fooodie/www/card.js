@@ -349,6 +349,39 @@ const FOOODIE_DE = {
 "preselected": "vorausgewählt",
 "read only": "nur lesen",
 "never": "nie",
+"The retailer integrations are made by third parties, without any guarantee; unofficial ones may break the retailer's terms of use – at your own risk. The lines of your list go to the chosen destination: through the integration to the retailer, to the service of the to-do list (e.g. Bring!) or to the admin's script. Brand names belong to their owners.": "Die Händler-Integrationen stammen von Drittanbietern, ohne Gewähr; inoffizielle können gegen die Nutzungsbedingungen des Händlers verstoßen – Nutzung auf eigenes Risiko. Die Zeilen deiner Liste gehen an das gewählte Ziel: über die Integration an den Händler, an den Dienst der To-do-Liste (z. B. Bring!) oder an das Skript des Admins. Markennamen gehören ihren Inhabern.",
+"“🛒 Into the cart at …” in the shopping list sends its lines through Home Assistant to the chosen destination: a retailer's cart, a to-do list or an admin's script. Fooodie never orders or pays. A retailer picks the products itself, so check its cart in its app before you order. Set up under ⚙ Settings → Shopping (admins).": "„🛒 In den Warenkorb bei …“ in der Einkaufsliste sendet ihre Zeilen über Home Assistant an das gewählte Ziel: den Warenkorb eines Händlers, eine To-do-Liste oder ein Skript des Admins. Fooodie bestellt und bezahlt nie. Ein Händler wählt die Produkte selbst, also prüfe seinen Warenkorb in seiner App, bevor du bestellst. Einrichten unter ⚙ Einstellungen → Einkauf (Admins).",
+"Shopping at retailers": "Einkaufen bei Händlern",
+"Sent to {0}": "An {0} gesendet",
+"Send the whole list to {0} once more? Every line goes on it again – also what was just added.": "Die ganze Liste noch einmal an {0} senden? Jede Zeile kommt erneut darauf – auch das gerade Hinzugefügte.",
+"{0} items sent to {1} – please check before ordering.": "{0} Artikel an {1} gesendet – bitte vor dem Bestellen prüfen.",
+"handed over": "übergeben",
+"{0} already sent to {1} before – not sent again.": "{0} schon früher an {1} gesendet – nicht noch einmal gesendet.",
+"{0} of the list already sent to {1}": "{0} von der Liste schon an {1} gesendet",
+"{0} unclear – please check.": "{0} unklar – bitte prüfen.",
+"Send the whole list to {0} once more? Everything goes into the cart again – also what was just added.": "Die ganze Liste noch einmal an {0} senden? Alles kommt erneut in den Warenkorb – auch das gerade Hinzugefügte.",
+"Send the rest": "Rest senden",
+"🛒 Into the cart at: {0}": "🛒 In den Warenkorb bei: {0}",
+"In the cart at {0}": "Im Warenkorb bei {0}",
+"The retailer picks the products itself – please check the cart in its app before you order. Fooodie only fills the cart, it never orders or pays.": "Der Händler wählt die Produkte selbst aus – bitte prüfe den Warenkorb in seiner App, bevor du bestellst. Fooodie füllt nur den Warenkorb, es bestellt und bezahlt nie.",
+"put into the cart": "in den Warenkorb gelegt",
+"not found": "nicht gefunden",
+"unclear – please check": "unklar – bitte prüfen",
+"not sent this time": "diesmal nicht gesendet",
+"check the amount": "Menge prüfen",
+"Nothing new on the shopping list for this cart.": "Nichts Neues auf der Einkaufsliste für diesen Warenkorb.",
+"{0} more items – press again to send them.": "Noch {0} weitere Artikel – zum Senden noch einmal drücken.",
+"Send all again": "Alle noch einmal senden",
+"not running right now – Home Assistant tries again": "läuft gerade nicht – Home Assistant versucht es erneut",
+"switched off in Home Assistant": "in Home Assistant ausgeschaltet",
+"integration not installed": "Integration nicht installiert",
+"installed, but not signed in": "installiert, aber nicht angemeldet",
+"choose the list or script below": "Liste oder Skript unten auswählen",
+"Home Assistant not reachable": "Home Assistant nicht erreichbar",
+"install ↗": "installieren ↗",
+"Fooodie only puts things into the cart – ordering and paying stay with you, in the retailer's app.": "Fooodie legt nur in den Warenkorb – bestellen und bezahlen bleibt bei dir, in der App des Händlers.",
+"from step {0}": "aus Schritt {0}",
+"view only": "nur ansehen",
 "set by hand": "von Hand gesetzt",
 "so far: {0}": "bisher: {0}",
 "stays as planned": "bleibt wie geplant",
@@ -449,7 +482,7 @@ Object.assign(FOOODIE_DE, {" (new: {0})": " (neu: {0})", " min": " Min.", " · n
 Object.assign(FOOODIE_DE, {"🥗 Starter": "🥗 Vorspeise", "🍚 Side": "🍚 Beilage", "🍰 Dessert": "🍰 Nachtisch", "＋ Starter": "＋ Vorspeise", "＋ Side": "＋ Beilage", "＋ Dessert": "＋ Nachtisch", "Menu": "Menü", "Starter": "Vorspeise", "Side": "Beilage", "Dessert": "Nachtisch", "{0} for {1}": "{0} für {1}", "Search recipes or just type, e.g. rice": "Rezept suchen oder einfach eintragen, z. B. Reis", "✓ Add as text": "✓ Als Text eintragen", "today": "heute"});
 Object.assign(FOOODIE_DE, {"Auto (HA language)": "Automatisch (Sprache in HA)"});
 Object.assign(FOOODIE_DE, {"lupin": "Lupinen", "sulphites": "Sulfite", "Fooodie only recognises allergens by the words in the ingredient list. It can miss some – e.g. in ready-made products, under unusual names, with typos, or as traces. Always check the ingredients and packaging yourself. We accept no responsibility.": "Fooodie erkennt Allergene nur an den Wörtern der Zutatenliste und kann welche übersehen – z. B. in Fertigprodukten, unter ungewöhnlichen Namen, bei Tippfehlern oder als Spuren. Prüfe Zutaten und Verpackung immer selbst. Wir übernehmen keine Verantwortung."});
-Object.assign(FOOODIE_DE, {"Integration: links are read as the site delivers them (recipe data), without the import browser of the app. If a site only shows its recipe with JavaScript, use the bookmarklet or paste the text. Photos and PDFs are read by the AI.": "Integration: Links werden so gelesen, wie die Seite sie ausliefert (Rezeptdaten) – ohne den Import-Browser der App. Zeigt eine Seite ihr Rezept nur per JavaScript, nimm das Lesezeichen oder füge den Text ein. Fotos und PDFs liest die KI.", "Fooodie runs as a Home Assistant integration – what only the app has": "Fooodie läuft als Home-Assistant-Integration – was nur die App hat", "Not in the integration: the import browser for sites that build their recipe with JavaScript (use the bookmarklet), text recognition without AI (photos and PDFs need an AI), moving pictures to a network storage (they stay in /config/fooodie), and the direct port with API keys (scripts use a Home Assistant access token on /api/fooodie/…).": "Nicht in der Integration: der Import-Browser für Seiten, die ihr Rezept per JavaScript aufbauen (nimm das Lesezeichen), Texterkennung ohne KI (Fotos und PDFs brauchen eine KI), das Auslagern der Bilder auf einen Netzwerkspeicher (sie bleiben in /config/fooodie) und der direkte Port mit API-Schlüsseln (Skripte nutzen ein Home-Assistant-Zugriffstoken auf /api/fooodie/…)."});
+Object.assign(FOOODIE_DE, {"Integration: links are read as the site delivers them (recipe data), without the import browser of the app. If a site only shows its recipe with JavaScript, use the bookmarklet or paste the text. Photos and PDFs are read by the AI.": "Integration: Links werden so gelesen, wie die Seite sie ausliefert (Rezeptdaten) – ohne den Import-Browser der App. Zeigt eine Seite ihr Rezept nur per JavaScript, nimm das Lesezeichen oder füge den Text ein. Fotos und PDFs liest die KI.", "Fooodie runs as a Home Assistant integration – what only the app has": "Fooodie läuft als Home-Assistant-Integration – was nur die App hat", "A few things only the Fooodie app can do: open recipe sites that build their recipe only in the browser (use the bookmarklet or paste the text instead), recognise the text in photos itself (here the AI has to read the photo), and keep pictures on a network drive.": "Ein paar Dinge kann nur die Fooodie-App: Rezeptseiten öffnen, die ihr Rezept erst im Browser aufbauen (nimm stattdessen das Lesezeichen oder füge den Text ein), den Text in Fotos selbst erkennen (hier muss die KI das Foto lesen) und Bilder auf einem Netzwerkspeicher ablegen."});
 Object.assign(FOOODIE_DE, {"Switch from Mealie": "Umstieg von Mealie", "Copies all recipes from Mealie (ingredients, steps, servings, picture, source). Running it again skips what is already here; Mealie itself stays unchanged.": "Übernimmt alle Rezepte aus Mealie (Zutaten, Schritte, Portionen, Bild, Quelle). Nochmal ausführen überspringt, was schon da ist; Mealie selbst bleibt unverändert.", "Mealie address, e.g. http://mealie.local:9000": "Mealie-Adresse, z. B. http://mealie.local:9000", "API token from Mealie (profile → API tokens)": "API-Schlüssel aus Mealie (Profil → API-Tokens)", "Copy recipes from Mealie": "Rezepte aus Mealie übernehmen", "{0} ({1} of {2})": "{0} ({1} von {2})", " · {0} errors": " · {0} Fehler", "Mealie address for pictures (optional) – the Mealie integration in HA is used": "Mealie-Adresse für die Bilder (optional) – die Mealie-Integration in HA wird benutzt"});
 Object.assign(FOOODIE_DE, {"•••••• stored – type to replace": "•••••• hinterlegt – zum Ersetzen neu eintippen", "not set": "nicht gesetzt", "– not used –": "– nicht benutzen –", "– no AI set up in Home Assistant –": "– keine KI in Home Assistant eingerichtet –", "– keep everything here –": "– alles hier behalten –", "– no network storage in Home Assistant yet –": "– noch kein Netzwerkspeicher in Home Assistant –", "– choose –": "– auswählen –", "e.g. gemma3:4b (list appears once Ollama is reachable)": "z. B. gemma3:4b (Liste erscheint, sobald Ollama erreichbar ist)", "No phones found – install the Home Assistant companion app on the phones.": "Keine Handys gefunden – auf den Handys die Home-Assistant-App installieren.", "– nobody –": "– niemand –"});
 Object.assign(FOOODIE_DE, {"Offload storage: not set up": "Speicher auslagern: nicht eingerichtet", ", offloaded {0} MB": ", ausgelagert {0} MB", "Offload storage: {0}": "Speicher ausgelagert: {0}"});
@@ -1087,10 +1120,11 @@ class AppleFooodieCard extends HTMLElement {
   _recipeSteps(r) {
     const vs = r.view_steps;
     if (Array.isArray(vs) && vs.length && Array.isArray(r.view_origin) && r.view_origin.length === vs.length) {
-      return { steps: vs, origin: r.view_origin, mapping: r.view_ingredients || vs.map(() => []) };
+      return { steps: vs, origin: r.view_origin, mapping: r.view_ingredients || vs.map(() => []),
+        components: Array.isArray(r.view_components) && r.view_components.length === vs.length ? r.view_components : vs.map(() => []) };
     }
     const steps = r.steps || [];
-    return { steps, origin: steps.map((_, i) => i), mapping: r.step_ingredients || steps.map(() => []) };
+    return { steps, origin: steps.map((_, i) => i), mapping: r.step_ingredients || steps.map(() => []), components: steps.map(() => []) };
   }
   _stepImage(r, i, fallback) {
     const v = (r.step_images || [])[i];
@@ -1489,7 +1523,7 @@ class AppleFooodieCard extends HTMLElement {
       g3.append(this._wk("help", "", () => this._show("admin"), null, T("Help")));
       if (this._status && this._status.configure && this._c.direct) g3.append(this._wk("gear", "", () => this._show("settings"), null, T("Settings")));
       strip.append(bar);
-    } else strip.append(this._el("span", "read-only", "nur ansehen"));
+    } else strip.append(this._el("span", "read-only", T("view only")));
     // wall tablet (Kiosk Satellite): scan an empty package -> shopping list (also for the kiosk user, who otherwise only views)
     const scan = this._scanButton();
     if (scan) strip.prepend(scan);
@@ -2133,11 +2167,14 @@ class AppleFooodieCard extends HTMLElement {
     const BR = { "½": 0.5, "⅓": 1 / 3, "⅔": 2 / 3, "¼": 0.25, "¾": 0.75, "⅛": 0.125 };
     // mixed fractions (“1 1/2”) before simple numbers; “ca.”/“etwa” in front stays
     const number = "(\\d+\\s+\\d+\\s*\\/\\s*\\d+|\\d+[.,]\\d+|\\d+\\s*\\/\\s*\\d+|\\d+\\s*[½⅓⅔¼¾⅛]|\\d+|[½⅓⅔¼¾⅛])";
-    const m = line.match(new RegExp("^(\\s*(?:ca\\.|circa|etwa|ungefähr|ggf\\.)?\\s*)" + number + "(?:\\s*(?:-|–|bis)\\s*" + number + ")?", "i"));
+    const m = line.match(new RegExp("^(\\s*(?:ca\\.|circa|etwa|ungefähr|ggf\\.)?\\s*)" + number + "(?:(\\s*(?:[-–‑‒−]|bis|to|oder|or|o|ou)\\s*)" + number + ")?", "i"));
     if (!m) return line;
+    // “1.000 g” is a thousand grams, “1.250 kg” one and a quarter kilos: a dot before three digits groups thousands except
+    // before a large unit (kg, l, EL, cup) – and “0.125 l” never; the server reads it the same way
+    const small = !/^\s*(?:kg|kilo\p{L}*|l|lit(?:er|re|ro|ri|res|ers)?|dl|cl|el|tl|tbsp|tsp|tablespoons?|teaspoons?|cups?|lbs?|pounds?|oz|ounces?|esslöffel|teelöffel|tbs|tbsps|tsps|cucharadas?|cucharaditas?|cuillères?|cucchiai[oa]?|cucchiain[oi]|eetlepels?|theelepels?|tazas?|tasses?|tazz[ae]|kopjes?)(?![\p{L}])/iu.test(line.slice(m[0].length));
     const value = (t) => {
       t = t.trim();
-      if (/^\d{1,3}\.\d{3}$/.test(t)) t = t.replace(".", "");      // “1.000 g” = a thousand
+      if (small && /^[1-9]\d{0,2}\.\d{3}$/.test(t)) t = t.replace(".", "");
       t = t.replace(",", ".");
       const mm = t.match(/^(\d+)\s*([½⅓⅔¼¾⅛])$/); if (mm) return Number(mm[1]) + BR[mm[2]];
       const gb = t.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/); if (gb) return Number(gb[1]) + Number(gb[2]) / Number(gb[3]);
@@ -2147,6 +2184,7 @@ class AppleFooodieCard extends HTMLElement {
     };
     const fmt = (x) => {
       if (x >= 20) return String(Math.round(x));
+      if (x > 0 && x < 0.2) return String(Number(x.toPrecision(x < 0.01 ? 1 : 2))).replace(".", ",");   // ½ of 0.1 g saffron: not “0”
       const g = Math.round(x * 4) / 4, d = Math.round(x * 3);
       if (x < 3 && d % 3 && Math.abs(x - d / 3) < 0.02) return (Math.floor(d / 3) || "") + (d % 3 === 1 ? "⅓" : "⅔");
       if (Math.abs(x - g) > 0.06) return String(Math.round(x * 10) / 10).replace(".", ",");
@@ -2154,8 +2192,124 @@ class AppleFooodieCard extends HTMLElement {
       return (whole ? String(whole) : "") + br || "0";
     };
     let fresh = m[1] + fmt(value(m[2]) * f);
-    if (m[3]) fresh += "–" + fmt(value(m[3]) * f);
+    // a range keeps its dash, a choice its word: “2–3 eggs” → “4–6”, “2 or 4 eggs” → “4 or 8”
+    if (m[4]) fresh += (/^\s*(?:[-–‑‒−]|bis|to)\s*$/i.test(m[3]) ? "–" : m[3]) + fmt(value(m[4]) * f);
     return fresh + line.slice(m[0].length);
+  }
+  // amounts inside a step text follow the servings – only where an ingredient of the list follows the amount directly
+  // (“200 g Mehl”, “2 EL Öl”, “3 Eier”, “3 large eggs”, “2 slices of bread”). Everything else stays as written
+  // (“20 Minuten”, “180 degrees”, “a 2 l saucepan”, “mit 2 Gabeln”, “gas mark 4”): the list beside it has the amounts
+  _scaleText(text, f, ingredients = []) {
+    if (!f || Math.abs(f - 1) < 1e-9) return text;
+    const tail = String(text).slice(5000);                    // a step, not a book: only the first 5000 characters are read
+    text = String(text).slice(0, 5000);
+    const names = new Set(), mods = new Set();
+    // words of the list, each as written and without its ending (Eier, Eiern – Ei; eggs – egg; onions – onion); a size
+    // or time in the list (“1 cm Ingwer”) is no name
+    // whole words with or without their ending: “saucepans” is no “sauce”, “Tomate” is “Tomaten”
+    const IRREGULAR = { uova: "uovo", eieren: "ei", eier: "ei", eiern: "ei", oeufs: "oeuf", "œufs": "œuf", huevos: "huevo" };   // eggs
+    const keys = (w) => {
+      w = IRREGULAR[w] || w;
+      const bare = w.length > 3 ? w.replace(/(?:ern|er|en|es|s|n)$/, "") : w;
+      return [w, bare, bare.length > 3 ? bare.replace(/e$/, "") : bare];
+    };
+    const NOT = new Set(["cm", "mm", "min", "minute", "minuten", "std", "stunde", "stunden", "sek", "sekunden", "grad", "stufe", "tage",
+      "minutos", "minuti", "minuut", "heure", "heures", "hora", "horas", "ore", "uur", "secondes", "segundos", "secondi", "grados", "gradi", "degrés",
+      "inch", "inches", "minutes", "hour", "hours", "seconds", "days", "mins", "hrs", "hr", "secs", "sec", "h", "day", "tag", "minuto",
+      "mn", "degrees", "degree", "f", "c", "watt", "w", "mal", "times", "percent", "prozent", "pourcent", "per", "cento", "procent",
+      // every time word of the six languages: “30 seconden de melk” is no milk
+      "seconde", "seconden", "minuten", "uur", "uren", "dag", "dagen", "segundo", "segundos", "minuto", "secondo", "giorno", "giorni",
+      "día", "días", "jour", "jours", "minute", "seconde", "semaine", "semaines", "woche", "wochen", "week", "weeks", "weken", "settimana", "semana", "s"]);
+    const SIZE = /^(?:groß|gross|klein|mittel|mittelgroß|frisch)(?:e[nmrs]?)?$|^(?:large|small|medium|big|fresh)$/;   // “4 große Stücke”, not “Frischkäse”
+    const LINK = new Set(["und", "oder", "mit", "von", "vom", "zum", "zur", "für", "der", "die", "das", "ein", "eine", "and", "or", "with",
+      "of", "for", "the", "an", "de", "du", "la", "le", "et", "ou", "avec", "con", "en", "van", "met", "het", "een"]);
+    const CUT = /^(?:stück(?:e|en)?|scheiben?|streifen|teil(?:e|en)?|hälften?|viertel|kugeln?|pieces?|chunks?|slices?|cubes?|strips?|half|halves|quarters?|balls?)$/;   // “in 4 Stücke schneiden”
+    const skip = (w) => NOT.has(w) || LINK.has(w) || SIZE.test(w) || CUT.test(w);          // “4 and”, “2 Minuten” (“Minutensteak”!)
+    const num = "(?:\\d+\\s+\\d+\\s*\\/\\s*\\d+|\\d+[.,]\\d+|\\d+\\s*\\/\\s*\\d+|\\d+\\s*[½⅓⅔¼¾⅛]|\\d+|[½⅓⅔¼¾⅛])";
+    const unit = "(?:kg|g|mg|ml|cl|dl|l|L|Liter|Gramm|Kilo|grams?|liters?|litres?|gramos?|grammes?|grammi|grammo|kilos?|litros?|litri|mililitros?|millilitres?|millilitri|cucharadas?|cucharaditas?|cuillères?|cucchiai|cucchiaini|eetlepels?|theelepels?|tazze|tazas?|tasses?|kopjes?|EL|TL|Esslöffel|Teelöffel|Prisen?|Tassen?|Becher|Dosen?|tablespoons?|teaspoons?|Packung(?:en)?|Päckchen|Pck\\.|Messerspitzen?|Msp\\.|Spritzer|Handvoll|Bund|Stück|Scheiben?|Zehen?|Zweige?|Stiele?|slices?|pieces?|cups?|tbsp|tsp|oz|lbs?)";
+    const re = new RegExp(`(^|[^\\p{L}\\d.,/:⁄])(${num}(?![:⁄]\\d)(?:\\s*(?:[-–‑‒−]|bis|to|oder|or|o|ou)\\s*${num})?)(\\s*)(${unit}\\.?(?:\\s*\\/\\s*${num}\\s*${unit}\\.?)?(?!\\p{L})|\\p{L}+|×)`, "giu");   // “100g/3.5oz”: one amount, two units
+    const isUnit = new RegExp(`^${unit}$`, "iu");                       // “Tbsp”, “EL”, “Ml”
+    const unitWord = new RegExp(`^${unit}$`, "iu");                   // “2 cups flour”: “cups” is no name
+    // the names of the list only, as the server reads them: “Fett für das Blech” or “(für die Form)” name no Blech or Form
+    for (const z of ingredients || []) {
+      if (/^\s*#/.test(String(z))) continue;                     // “## Cake tins”: a heading, no ingredient
+      // only the name: no note in brackets, nothing after a comma (“butter, at room temperature”) or a purpose
+      // (“Öl zum Frittieren”, “salt to taste”, “Fett für das Blech”)
+      const name = String(z).slice(0, 500).toLowerCase().replace(/\([^)]*\)/g, " ").split(/,(?!\d)/)[0]
+        .split(/(?:^|[^\p{L}])(?:für|for|pour|per|para|voor|zum|zur|to|at|as|nach|à|au|al|typ|type|tipo|größe|grösse|size|klasse)(?![\p{L}])/u)[0];
+      // the ingredient itself is the last word of each part (“1 red onion” – onion, “Salz und Pfeffer” – Salz, Pfeffer)
+      for (const part of name.split(/(?:^|[^\p{L}])(?:und|and|oder|or|&)(?![\p{L}])/u)) {
+        // a preparation after the name is no name: “200 g Parmesan gerieben”, “1 onion, chopped”
+        const words = (part.match(/\p{L}{2,}(?:-\p{L}+)*/gu) || []).filter((w) => !skip(w) && !unitWord.test(w)
+          && !/^(?:gerieben|gehackt|gewürfelt|geschnitten|geschält|gekocht|zerlassen|grated|chopped|diced|sliced|minced|melted|cooked|peeled)$/.test(w));
+        if (words.length) keys(words[words.length - 1]).forEach((k) => names.add(k));
+        // the base word of a German compound counts too: “Olivenöl” – “2 EL Öl”, “Weizenmehl” – “200 g Mehl”
+        const head = words.length && /(öl|mehl|zucker|milch|sahne|butter|käse|brühe|essig|salz|pfeffer|nudeln|reis|saft|wein|soße|sauce)$/.exec(words[words.length - 1]);
+        if (head && head.index > 0) keys(head[1]).forEach((k) => names.add(k));
+        words.slice(0, -1).forEach((w) => mods.add(w));          // “olive” of “olive oil”, “brown” of “brown sugar”
+      }
+    }
+    const PACK = /^(?:dosen?|cans?|tins?|packung(?:en)?|päckchen|packs?|packages?|becher|gläser|glas|jars?|beutel|bags?|x|×)$/i;   // a package, “2 x 400 g”
+    const PACK_LEAD = new RegExp(`(?:^|[^\\p{L}])${PACK.source.slice(1, -1)}\\s*(?:of|à|a|zu|containing|with|mit|je|\\()?\\s*$`, "iu");   // “2 Dosen à …”
+    const isName = (w) => !skip(w) && keys(w).some((k) => names.has(k));
+    return String(text).replace(re, (all, before, amount, space, dual, at, whole) => {
+      if (/(?:^|\D)[1-9]\d{0,2}[.,]\d{3}(?!\d)/.test(amount)) return all;     // “1,000 g”, “1.125 l”: a thousand or one? left as is
+      if (/^0\d/.test(amount) || /\b(?:typ|type|tipo)\s*$/i.test(whole.slice(0, at + before.length))) return all;
+      // a range goes up: “2 to 1 flour to water” is a ratio, not a range
+      const ends = amount.split(/\s*(?:[-–‑‒−]|bis|to)\s*/i).map((x) => Number(x.replace(",", ".")));   // a choice (“4 or 2”) may go down
+      if (ends.length === 2 && ends.every(Number.isFinite) && ends[1] <= ends[0]) return all;   // “Type 405 Mehl”, “00 flour”
+      const two = dual.match(/^(\S+?)(\s*\/\s*)(.+)$/s), cut = two && isUnit.test(two[1].replace(/\.$/, "")) ? 1 : -1;   // “g / 3.5 oz”
+      const word = cut > 0 ? two[1] : dual, low = word.toLowerCase().replace(/\.$/, "");     // “tbsp.”: the unit
+      if (cut > 0 && /(?:^|\D)[1-9]\d{0,2}[.,]\d{3}(?!\d)/.test(two[3])) return all;              // “1000 g / 2.205 lb”: ambiguous
+      const lead = whole.slice(0, at + before.length);
+      if (/\d\s$/.test(lead)) return all;                                          // “1 500 g”: part of a bigger number
+      if (new RegExp(`\\d\\s*${unit}\\.?\\s+$`, "iu").test(lead)) return all;           // “1 lb 8 oz”: the second part of one amount
+      if (/\d\s*[:⁄/]\s*$/.test(lead) || /^\s*[:⁄]\s*\d/.test(whole.slice(at + before.length + amount.length))) return all;   // “2 : 1”
+      if (/\d\s*\p{L}{0,12}\.?\s*(?:[-–‑‒−]|\s(?:bis|to|oder|or|ou|o))\s*$/iu.test(lead)) return all;            // “100 g–200 g”: the end of a range, kept with its start
+      if ((CUT.test(low) || /^würfel/.test(low)) && /(?:^|[^\p{L}])(?:in|into|en|zu)\s*$/iu.test(lead)) return all;   // “in 12 Scheiben/Würfel schneiden”
+      // the size of one piece: “je 50 g”, “50 g each”, “40 g pro Stück”
+      if (/(?:^|[^\p{L}])(?:je|à|each|per|pro|for\s+every|each\s+with|(?:pro|per|por|par)\s+(?:person|persona|personne|persoon|serving|portion|porción|portion|porzione))\s*$/iu.test(lead)) return all;   // “pro 100 g”, “Pro Person 1 Ei”
+      if (/^\s+(?:each(?!\s+of(?![\p{L}]))|je\s+stück|pro\s+(?:stück|kugel|portion)|per\s+piece)(?![\p{L}])/iu.test(whole.slice(at + all.length))) return all;
+      // a number that names something: “aus Schritt 1”, “Stufe 2”, “gas mark 4”, “Nr. 3”
+      if (/(?:^|[^\p{L}])(?:schritt|step|étape|paso|passo|stap|stufe|mark|level|nr\.?|no\.?|nummer|number|punkt|seite|page)\s*$/iu.test(lead)) return all;
+      // what one package holds: “2 cans of 400 g”, “2 Dosen à 400 g”, “1 Packung (500 g)” – the count already changes
+      if (PACK_LEAD.test(lead) || /\d\s*[x×]\s*$/i.test(lead)) return all;                  // also “2 x 400 g”
+      // an ingredient of the list right after the amount: the word itself (“3 Eier”), or the word after the unit,
+      // a size word (“3 large eggs”) or “of”/“de” (“2 slices of bread”) – nothing else between
+      let rest = whole.slice(at + all.length);
+      if (PACK.test(low)) rest = rest.replace(/^\s*(?:of|à|a|zu|containing|with|mit|je|\()?\s*\d+(?:[.,]\d+)?\s*\p{L}+\.?\)?/u, " ");   // “2 cans of 400 g tomatoes”
+      // a share or a concentration: “1 egg per person”, “100 g pasta per person”, “2 g salt per 100 g flour”,
+      // “10 g salt per litre of water”, “je Liter”, “for each serving”, “at a time” – the amount is not the recipe's
+      if (/^(?:\s+\p{L}+){0,3}\s*(?:(?:per|pro|je|por|par|for\s+every|for\s+each|für\s+jede[nr]?|auf\s+je|à\s+la|chaque|cada|ogni|elke?)\s+[\p{L}\d]|(?:at\s+a\s+time|a\s+persona|a\s+testa)(?![\p{L}]))/iu.test(rest)) return all;
+      if (NOT.has(low)) return all;                                          // “3 cm Ingwer”, “20 Minuten Reis”: a size or time
+      // “d’huile”, “l’olio”: the elided article is no word of its own
+      const ahead = (rest.replace(/(\s)(?:d|l|dell|dall|all|nell|sull|qu)['’]/giu, "$1").match(/^(?:\s+\p{L}+(?:-\p{L}+)*){1,4}/u) || [""])[0].trim().toLowerCase().split(/\s+/);
+      const COUNT = /^(?:cloves?|sprigs?|stalks?|heads?|leaves|leaf|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|knobs?|rashers?|fillets?|gousses?|brins?|feuilles?|spicchi|rametti|dientes|ramitas|teentjes|takjes|blaadjes)$/;
+      const OF = /^(?:of|de|di|d|van|du|des|del|dei|della|dello|delle|degli|dal|dalla)$/, ART = /^(?:the|der|die|das|den|dem|le|la|les|il|el|los|las|het)$/;
+      // between amount and ingredient may stand how it is cut or prepared: “200 g gehackte Mandeln”, “cubes of tofu”
+      const PREP = /^(?:each|sliced|chopped|diced|grated|minced|melted|cooked|cubes?|pieces?|gehackte?n?|geriebene?n?|gewürfelte?n?|geschnittene?n?|geschälte?n?|gekochte?n?|zerlassene?n?|weiche?n?|kalte?n?|warme?n?)$/;
+      // the next words up to the ingredient: at most three that describe it (“all-purpose”, “large”, “of”, “olive”)
+      const reach = (from) => {
+        for (const x of ahead.slice(from, from + 4)) {
+          if (isName(x)) return true;
+          if (!(SIZE.test(x) || OF.test(x) || PREP.test(x) || mods.has(x) || ART.test(x))) return false;     // “100 g of the flour”
+        }
+        return false;
+      };
+      // a word between number and ingredient describes it (“2 red onions”, “3 large eggs”) – not “2 remaining eggs”
+      const REST = /^(?:remaining|other|more|übrigen|restlichen|anderen|weiteren|mehr|autres|otros|altri|andere|parts?|teile?|parties?|partes?|parti|delen?)$/;   // “2 parts flour”: a ratio
+      const counted = isUnit.test(word.replace(/\.$/, "")) || PACK.test(low);
+      if (/\.$/.test(dual) && /^\s+\p{Lu}/u.test(rest)) return all;               // “Use 2 g. Oil the pan.”: the sentence ended
+      if (counted && !PACK.test(low) && PACK.test(ahead[0] || "")) return all;          // “a 400 g can of tomatoes”: the size of the can
+      // without a unit a word in between must describe the ingredient – not “½ the butter”, “2 remaining eggs”
+      const named = isName(low) || (counted ? reach(0) : !REST.test(low) && !LINK.has(low) && !OF.test(low) && low.length > 2
+        && (isName(ahead[0]) || (COUNT.test(low) && OF.test(ahead[0]) && isName(ahead[1] || ""))));   // “2 cloves of garlic”, not “2 pots of water”
+      if (!named) return all;
+      const at2 = ahead.findIndex((x) => isName(x));                                 // “20 g chocolate balls”: the size of one ball
+      if (counted && at2 >= 0 && CUT.test(ahead[at2 + 1] || "")
+        && /(?:^|[^\p{L}])(?:roll|shape|form|formen|rollen|forme|façonner|formar|formare|vormen|rollen|divide|teilen)[\p{L}]*\s+(?:(?!(?:and|und|then|dann|et|puis|y|luego|e|poi|en|dan)\s)\p{L}+\s+){0,5}$/iu.test(lead.slice(-80))) return all;   // a shaping verb before it
+      return before + this._scale(amount + space + word, f) + (cut > 0 ? two[2] + this._scale(two[3], f) : "");
+    }) + tail;
   }
   _portionsChoice(r, atChange) {
     this._servings = this._servings || this._remembered("servings", {});
@@ -2308,7 +2462,7 @@ class AppleFooodieCard extends HTMLElement {
     document.addEventListener("keydown", keyBtn);
     const shown = this._recipeSteps(r);
     const steps = shown.steps, n = steps.length, origin = shown.origin;
-    const mapping = shown.mapping;
+    const mapping = shown.mapping, components = shown.components;
     const firstPart = (j) => j === 0 || origin[j] !== origin[j - 1];       // the step picture only on the first part
     const go_to = (d) => { const j = i + d; if (j >= 0 && j <= n) { i = j; draw(); syncCooking("step", i); } };
     // kitchen timers keep running while you page through the steps: they sit in the bottom bar, one per step,
@@ -2376,6 +2530,7 @@ class AppleFooodieCard extends HTMLElement {
       // ingredients: for this step (or all, with the current step highlighted)
       const box = this._el("div", "c-ingr");
       const here = i < n ? mapping[i] || [] : [];
+      const made = i < n && !allIngredients ? (components[i] || []).filter((c) => c && Number.isInteger(c.step) && c.step >= 0 && c.step < i) : [];
       if (allIngredients || i >= n) {
         box.append(this._el("div", "c-ingr-head", T("All ingredients")));
         const ul = this._el("ul");
@@ -2386,9 +2541,19 @@ class AppleFooodieCard extends HTMLElement {
         if (here.length) {
           const ul = this._el("ul"); for (const j of here) ul.append(this._el("li", null, this._scale(r.ingredients[j], factor))); box.append(ul);
         }
+        // made in an earlier step (“Marinade from step 2”): a tap goes back to that step
+        if (made.length) {
+          const ul = this._el("ul", "c-made-list");
+          for (const c of made) {
+            const li = this._el("li");
+            li.append(this._button(`${c.name} · ${T`from step ${c.step + 1}`}`, () => { i = c.step; draw(); syncCooking("step", i); const h = k.querySelector(".c-number"); if (h) { h.tabIndex = -1; h.focus(); } }, "c-made"));
+            ul.append(li);
+          }
+          box.append(ul);
+        }
       }
       // a step without ingredients: no empty box – the text gets the whole width
-      const withBox = allIngredients || i >= n || here.length > 0;
+      const withBox = allIngredients || i >= n || here.length > 0 || made.length > 0;
       if (withBox) middle.append(box);
       middle.classList.toggle("no-ingr", !withBox);
       const sheet = this._el("div", "c-sheet");
@@ -2397,7 +2562,7 @@ class AppleFooodieCard extends HTMLElement {
         // only real step pictures – the recipe photo (finished dish) does not belong to a step, it comes at the end
         const sb = firstPart(i) && this._remembered("cook_images", true) && this._stepImage(r, origin[i], false);
         if (sb) sheet.append(sb);
-        sheet.append(this._el("div", "c-text" + (steps[i].length > 320 ? " long" : ""), steps[i]));
+        sheet.append(this._el("div", "c-text" + (steps[i].length > 320 ? " long" : ""), this._scaleText(steps[i], factor, r.ingredients || [])));
         if (i === n - 1) for (const x of r.view_info || []) sheet.append(this._el("div", "small step-info", x));   // trivia: shown, but no step
         // at most 4 digits, not inside a longer number (no lookbehind: old Safari): linear on any step text
         const m = steps[i].match(/(?:^|\D)(\d{1,4})(?:\s*(?:-|–|bis)\s*(\d{1,4}))?\s*(Minuten|Min\.?|Stunden?|Std\.?)/i);
@@ -3608,6 +3773,8 @@ class AppleFooodieCard extends HTMLElement {
     const z0 = { start: this._start || undefined, days: this._days() };
     const st = this._shoppingState = o.back && this._shoppingState ? this._shoppingState : { daysOff: new Set(), ingredientOff: new Set() };
     f.append(this._el("div", "small", T("Step 1 of 2: Which dishes should go on the shopping list? Deselected ones come back next time.")));
+    const cart = this._el("div", "retailer-bar"); f.append(cart);
+    this._retailerBar(cart).catch(() => {});   // shopping at retailers: only when one is switched on and ready
     const items = this._el("div", "shop-choice"); f.append(items);
     items.append(this._el("div", "small", T("Loading dishes …")));
     const ans = await this._api("shopping", { present: [], ...z0, only_days: true });
@@ -3725,6 +3892,68 @@ class AppleFooodieCard extends HTMLElement {
     await pantryShow();
   }
 }
+// Shopping at retailers: one button per retailer that is switched on and ready (“In den Warenkorb bei: Picnic”) – only
+// for people who may plan; the server sends the shopping list from Home Assistant, the card only says which retailer
+AppleFooodieCard.prototype._retailerBar = async function (box) {
+  if (!this._may) return;
+  const r = await this._api("retailers");
+  const ready = (r && r.offered ? r.retailers : []).filter((x) => x.state === "ok");
+  box.replaceChildren();
+  for (const x of ready) {
+    const b = this._button(T`🛒 Into the cart at: ${x.name}`, () => this._retailerSend(x, false), "button blue");
+    box.append(b);
+    if ((x.sent || []).length) box.append(this._el("div", "small", T`${x.sent.length} of the list already sent to ${x.name}`));
+  }
+};
+
+AppleFooodieCard.prototype._retailerSend = async function (x, again) {
+  const level = this.shadowRoot && this.shadowRoot.querySelector(".level");
+  const owner = level && level.firstChild;           // the dialog the press came from
+  const r = await this._run(() => this._api("retailers/send", { retailer: x.id, again }), false);
+  if (!r) return;
+  const count = (s) => r.items.filter((i) => i.state === s).length;
+  const rest = r.more + count("not_sent");            // past the 100 or past the time: a normal press sends them
+  if (level && level.firstChild !== owner) {          // another dialog opened meanwhile: keep it, say it briefly
+    this._message(T`${count("found") + count("sent")} items sent to ${r.retailer} – please check before ordering.`
+      + (count("unclear") ? " " + T`${count("unclear")} unclear – please check.` : "") + (rest ? " " + T`${rest} more items – press again to send them.` : ""));
+    return;
+  }
+  const list = x.id === "todo";                       // a to-do list gets the lines, there is no cart
+  const f = this._window(list ? T`Sent to ${r.retailer}` : T`In the cart at ${r.retailer}`);
+  // the retailer picks the product: the cart needs a look before ordering – Fooodie never orders
+  if (!list) f.append(this._el("div", "retailer-note", T("The retailer picks the products itself – please check the cart in its app before you order. Fooodie only fills the cart, it never orders or pays.")));
+  // “found”: the retailer put it into the cart; “sent”: handed to the list or script – what happens there is theirs
+  const sum = [[count("found"), T("put into the cart")], [count("sent"), T("handed over")], [count("not_found"), T("not found")], [count("unclear"), T("unclear – please check")],
+    [count("not_sent"), T("not sent this time")]].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(" · ");
+  if (sum) f.append(this._el("div", "small", sum));
+  const SHOWN = { found: "✓", sent: "✓", not_found: "✗", unclear: "?", not_sent: "…" };
+  const ul = this._el("ul", "retailer-result");
+  for (const i of r.items) {
+    const li = this._el("li", "r-" + i.state);
+    li.append(this._el("span", "r-mark", SHOWN[i.state] || ""), this._el("span", null, i.text));
+    // only where a count went into a cart: not for what was not sent, nor for a line copied to a to-do list as it is
+    const counted = !list && (i.state === "found" || i.state === "unclear");
+    if (counted) li.append(this._el("span", "small", ` → ${i.what} × ${i.amount}`));
+    if (i.check && (counted || (i.state === "sent" && x.id === "script"))) li.append(this._el("span", "chip warn", T("check the amount")));
+    ul.append(li);
+  }
+  if (r.items.length) f.append(ul);
+  else f.append(this._el("div", "small", T("Nothing new on the shopping list for this cart.")));
+  if (rest) f.append(this._el("div", "small", T`${rest} more items – press again to send them.`));
+  const end = this._el("div", "row bottom");
+  if (rest) end.append(this._button(T("Send the rest"), () => this._retailerSend(x, false), "button blue"));
+  if (r.left_out) {
+    f.append(this._el("div", "small", T`${r.left_out} already sent to ${r.retailer} before – not sent again.`));
+    // starts over: everything on the list goes once more, also what this press just added
+    end.append(this._button(T("Send all again"), () => {
+      if (confirm(list ? T`Send the whole list to ${r.retailer} once more? Every line goes on it again – also what was just added.`
+        : T`Send the whole list to ${r.retailer} once more? Everything goes into the cart again – also what was just added.`)) return this._retailerSend(x, true);
+    }, "button"));
+  }
+  end.append(this._button(T("Got it"), () => this._to(), "button blue"));
+  f.append(end);
+};
+
 AppleFooodieCard.prototype._f_admin = async function () {
   const f = this._window(T("Help"));
   // own language (per person) – moved here from the top bar in 0.9.2
@@ -3743,6 +3972,14 @@ AppleFooodieCard.prototype._f_admin = async function () {
     + T("With “–” at the top of the window the import keeps running in the background. For sites that block imports there is a bookmarklet under ⚙ Settings → Import."));
   part(T("Cooking"), T("In a recipe, “👩‍🍳 Cooking mode”: step by step with the ingredients of each step; adjust servings with − / +. Notes stay with the recipe, ✏️ Edit corrects it."));
   part(T("Shopping list"), T("Filled via “Shopping” (you choose what goes on it). Items you add yourself are sorted into sections after a minute."));
+  // shopping at retailers: only where it is offered (for now Germany) – the notes the maintainer asked for, in short
+  const shop = this._el("div"); f.append(shop);
+  this._api("retailers?only=offered").then((r) => {
+    if (!r || !r.offered) return;
+    shop.append(this._el("h4", null, T("Shopping at retailers")), this._el("div", "small",
+      T("“🛒 Into the cart at …” in the shopping list sends its lines through Home Assistant to the chosen destination: a retailer's cart, a to-do list or an admin's script. Fooodie never orders or pays. A retailer picks the products itself, so check its cart in its app before you order. Set up under ⚙ Settings → Shopping (admins).") + " "
+      + T("The retailer integrations are made by third parties, without any guarantee; unofficial ones may break the retailer's terms of use – at your own risk. The lines of your list go to the chosen destination: through the integration to the retailer, to the service of the to-do list (e.g. Bring!) or to the admin's script. Brand names belong to their owners.")));
+  }).catch(() => {});
   part(T("Settings"), T("Who may vote (voters), who may only view (read_only; with “only_listed_users” everyone else sees nothing), admins, planning period, AI and TV are set in HA under Settings → Apps → Fooodie → Configuration."));
   if (this._c.direct && this._may) f.append(this._button(T("🥜 My allergies & preferences"), () => this._show("preferences"), "button wide"));
   this._feedback(f);
@@ -3899,7 +4136,8 @@ AppleFooodieCard.prototype._f_news = async function () {
   const f = this._window(n && n.version ? T("New in Fooodie {0}", n.version) : T("📰 What's new"));
   if (!n || !n.version) { f.append(this._el("div", "small", T("Nothing to show."))); return; }
   this._mem("news_seen", n.version);
-  if (n.title) f.append(this._el("h4", null, n.title));
+  // the changelog writes “0.9.2.11 – small card fixes”: as a heading of its own the text starts with a capital letter
+  if (n.title) f.append(this._el("h4", null, n.title.charAt(0).toLocaleUpperCase(fooodieLocale()) + n.title.slice(1)));
   const list = document.createElement("ul"); list.className = "news";
   for (const item of n.items || []) list.append(fooodieInline(document.createElement("li"), item));
   f.append(list);
@@ -4052,6 +4290,8 @@ AppleFooodieCard.prototype._settField = function (fd, w, values, mem) {
         FOOODIE_LANGUAGE = fooodieLanguage(this._h); this._rz = null; this._rcache = {}; this._ts = 0;
         await this._load(); this._render(); this._show("settings", { category: "Language" });
       } : (v) => mem(fd.key, v, true));
+    // too long for the control column (it was cut off and scrolled sideways): below the text, at full width
+    if (el.textContent.length > 30 || el.children.length > 4) z.classList.add("wide");
   } else if (fd.field_type === "days") {
     el = this._el("div", "row"); const chosen = new Set(w || []);
     for (const t of DAYS) {
@@ -4072,6 +4312,46 @@ AppleFooodieCard.prototype._settField = function (fd, w, values, mem) {
       b.type = "button"; el.append(b);
     }
     if (!names.length) el.append(this._el("span", "small", T("No people found in Home Assistant.")));
+  } else if (fd.field_type === "retailers") {
+    // shopping at retailers: on/off per retailer that is ready; one that is missing shows why (Picnic: a link to
+    // Home Assistant's own “add integration”), the others are greyed out
+    const on = new Set(w || []);
+    // the state changes once a list or script is chosen below: _settSaver asks this field to redraw from the server
+    const draw = (retailers) => {
+      el.replaceChildren();
+      const WHY = { missing: T("integration not installed"), signed_out: T("installed, but not signed in"),
+        not_set: T("choose the list or script below"), unreachable: T("Home Assistant not reachable"),
+        starting: T("not running right now – Home Assistant tries again"), disabled: T("switched off in Home Assistant") };
+      for (const r of retailers || []) {
+        if (r.state === "region") continue;
+        if (r.state === "missing" && r.install && !on.has(r.id)) {   // only while not installed: signed out or starting is fixed in Home Assistant
+          const a = this._el("a", "seg install", `${r.name} – ${T("install ↗")}`);
+          a.href = r.install; a.target = "_top"; a.title = WHY.missing;
+          el.append(a); continue;
+        }
+        const b = this._button((on.has(r.id) ? "✓ " : "") + r.name, () => {
+          on.has(r.id) ? on.delete(r.id) : on.add(r.id);
+          b.classList.toggle("on", on.has(r.id)); b.textContent = (on.has(r.id) ? "✓ " : "") + r.name;
+          mem(fd.key, (fd.retailers || []).map((x) => x.id).filter((x) => on.has(x)), true);
+        }, "seg" + (on.has(r.id) ? " on" : ""));
+        b.type = "button";
+        if (r.state !== "ok") { b.title = WHY[r.state] || ""; b.classList.add("off"); if (!on.has(r.id) && r.state !== "not_set") b.disabled = true; }   // a list or script can still be chosen below
+        el.append(b);
+      }
+      const note = this._el("div", "small", T("Fooodie only puts things into the cart – ordering and paying stay with you, in the retailer's app."));
+      note.addEventListener("click", (e) => e.preventDefault());       // the row is a label: a click here must not toggle a retailer
+      el.append(note);
+    };
+    el = this._el("div", "person-choice retailer-choice");
+    let asked = 0;
+    el._refresh = async () => {
+      const mine = ++asked;                      // two saves in a row: only the answer to the last one counts
+      const f = await this._api("settings").catch(() => null);
+      const fresh = f && (f.fields || []).find((x) => x.key === "retailers");
+      if (fresh && mine === asked) { fd.retailers = fresh.retailers; draw(fresh.retailers); }
+    };
+    draw(fd.retailers);
+    z.classList.add("wide");
   } else if (fd.field_type === "list") {
     el = this._el("textarea", "input sett-list"); el.value = (w || []).join("\n"); el.rows = Math.max(2, (w || []).length + 1);
     el.placeholder = T("one line per entry");
@@ -4095,6 +4375,9 @@ AppleFooodieCard.prototype._settSaver = function (values, status) {
     if (status) status.textContent = T("Saving …");
     const r = await this._run(() => this._api("settings", { values: fresh }), false);
     if (r) { Object.assign(values, r.values || {}); if (status) status.textContent = r.saved ? T("✓ Saved – applies immediately") : T("✓ Applied (not saved permanently)"); }
+    if (r && ("retailer_todo" in fresh || "retailer_script" in fresh)) {   // a retailer may be ready now
+      this.shadowRoot.querySelectorAll(".retailer-choice").forEach((e) => e._refresh && e._refresh());
+    }
     if (r && r.voice_assistant && r.voice_assistant.message) this._message(r.voice_assistant.message);
     else if (status) status.textContent = "";
   };
@@ -4109,9 +4392,9 @@ AppleFooodieCard.prototype._f_settings = async function (o = {}) {
   let e;
   try { e = await this._api("settings"); } catch (x) { f.append(this._el("div", "none-yet", String(x.message || x))); return; }
   if (this._status && this._status.variant === "integration") {
-    const box = this._el("details", "small hint");
+    const box = this._el("details", "small hint sett-variant");
     box.append(this._el("summary", null, T("Fooodie runs as a Home Assistant integration – what only the app has")),
-      this._el("div", null, T("Not in the integration: the import browser for sites that build their recipe with JavaScript (use the bookmarklet), text recognition without AI (photos and PDFs need an AI), moving pictures to a network storage (they stay in /config/fooodie), and the direct port with API keys (scripts use a Home Assistant access token on /api/fooodie/…).")));
+      this._el("div", null, T("A few things only the Fooodie app can do: open recipe sites that build their recipe only in the browser (use the bookmarklet or paste the text instead), recognise the text in photos itself (here the AI has to read the photo), and keep pictures on a network drive.")));
     f.before(box);
   }
   const ICON = { People: "👥", Planning: "🗓", Voting: "🗳", Reminders: "🔔", Shopping: "🛒", AI: "✨", Import: "📥", Language: "🌍", "Storage & security": "💾", Tools: "🧰" };
@@ -4942,6 +5225,19 @@ a.button { color: inherit; text-decoration:none; display:inline-block; }
 li.i-group { list-style:none; margin:10px 0 2px -18px; font-weight:700; opacity:.85; }
 li.i-group:first-child { margin-top:0; }
 .c-ingr li.now { color: var(--ef-accent); font-weight:650; }
+.c-made-list { margin-top:8px; }
+.retailer-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+.retailer-bar:empty { display:none; }
+.retailer-note { padding:10px 12px; border-radius:12px; background: color-mix(in srgb, var(--ef-accent) 14%, transparent); margin-bottom:10px; }
+.retailer-result { list-style:none; padding:0; margin:8px 0; }
+.retailer-result li { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; padding:4px 0; }
+.retailer-result .r-mark { width:1.2em; text-align:center; font-weight:700; }
+.retailer-result .r-not_found { opacity:.7; } .retailer-result .r-unclear .r-mark { color:#FF9F0A; }
+.retailer-result .chip.warn { font-size:11px; padding:1px 7px; border-radius:999px; background: color-mix(in srgb, #FF9F0A 25%, transparent); }
+.person-choice .seg.install { color: var(--ef-accent); text-decoration:none; border:.5px solid var(--ef-accent); }
+.person-choice .seg.off { opacity:.45; }
+.c-made { all:unset; cursor:pointer; color: var(--ef-accent); text-decoration: underline dotted; text-underline-offset:3px; }
+.c-made:focus-visible { outline:2px solid var(--ef-accent); outline-offset:2px; border-radius:4px; }
 .c-sheet .notes { margin-top:6px; }
 .bm-link { cursor:grab; }
 .bm-code { font-family: ui-monospace, Consolas, monospace; font-size:11px; }
@@ -5161,6 +5457,8 @@ select.input option, select.input optgroup { color:#1c1c1e; background-color:#ff
 .sett-row:has(> .stepper) > .stepper { grid-column:2; }
 .stepper .step-value, .sett-row .stepper .step-value { flex:1 1 auto; width:auto; min-width:0; text-align:center; font-variant-numeric: tabular-nums; }
 .sett-row > .toggle .seg { white-space:nowrap; flex:none; }
+.sett-row.wide > .toggle { flex-wrap:wrap; overflow-x:visible; border-radius:18px; }
+@media (max-width: 640px) { .sett-row > .toggle { flex-wrap:wrap; overflow-x:visible; border-radius:18px; } }   /* on a phone no choice scrolls sideways */   /* a long choice wraps on a phone instead of being cut off */
 .step-btn { all:unset; flex:none; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; cursor:pointer; font-size:18px; font-weight:700;
   background: color-mix(in srgb, var(--ef-text) 8%, transparent); border:.5px solid var(--ef-glass-edge, var(--ef-line)); color: var(--ef-text); }
 .step-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ef-text) 14%, transparent); }
@@ -5355,6 +5653,8 @@ li .brand { font-size:12px; font-weight:500; }
 .sett-nav { display:flex; flex-wrap:wrap; gap:6px; overflow-x:auto; scrollbar-width:none; padding:4px 18px 12px; margin:0; flex:none; overscroll-behavior-x:contain; }   /* every category visible (wraps); phones: one line, sideways */
 .sett-nav::-webkit-scrollbar { display:none; }
 .sett-nav .sett-cat { flex:none; white-space:nowrap; }
+.hint.sett-variant { margin:0 18px 10px; padding:8px 14px; flex:none; }   /* integration only: lined up with the tabs below, not edge to edge */
+.sett-variant > summary { cursor:pointer; } .sett-variant > div { margin-top:6px; line-height:1.45; }
 .dialog.sett-dialog { width:min(880px, calc(100vw - 32px)); min-width:0; height:min(80vh, 720px); max-height:min(80vh, 720px); align-self:start; margin-top:max(4vh, 12px); }
 .sett-dialog .sett-nav, .sett-dialog .f-content { min-width:0; }
 .sett-dialog .f-content { overflow-x:hidden; }
@@ -5586,6 +5886,16 @@ select option { color: var(--ef-text); background: var(--card-background-color, 
 .avatars i.photo { background-size:cover !important; background-position:center !important; }
 @media (max-width: 760px) { .wk span:not(.ik):not(.gsel-label) { display:none; } .wk, .wk.round { padding:0; width:38px; height:38px; justify-content:center; } }
 @media (max-width: 520px) { .tool .wk, .tool .wk.round { width:36px; height:36px; } }
+/* a narrow card on a wide screen (e.g. one dashboard column): the bar follows the card's own width, as on a phone */
+.card { container-type:inline-size; }
+@container (max-width: 640px) { .wk span:not(.ik):not(.gsel-label) { display:none; } .wk, .wk.round { padding:0; width:38px; height:38px; justify-content:center; } }
+@container (max-width: 520px) {
+  .head { align-self:stretch; } .head > .bar, .head > .head-left { width:100%; }
+  .tool { display:flex; flex-wrap:nowrap; width:100%; max-width:100%; min-width:0; box-sizing:border-box; justify-content:space-evenly; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .tool .wk, .tool .wk.round { flex:0 0 36px; width:36px; height:36px; padding:0; justify-content:center; }
+  .wk-group { flex:0 0 auto; gap:2px; justify-content:center; min-width:0; }
+  .wk-group + .wk-group { margin-left:4px; padding-left:4px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }

@@ -57,6 +57,10 @@ LIST: list[tuple[str, str, Any, str, str, Any, str | None]] = [
     ("tv_switch_on", "entity", "", 'Planning', 'Switch the TV on with (entity, optional)', ["script", "switch", "remote", "media_player"],
      "FOOODIE_TV_ON"),
     ("pantry", "bool", False, 'Shopping', 'Show pantry (stock, scanning, minimum stock)', None, "FOOODIE_PANTRY"),
+    # shopping at retailers (retailers.py): only through Home Assistant, only into the cart; offered in Germany only
+    ("retailers", "retailers", [], 'Shopping', 'Put the shopping list into the cart at (through Home Assistant only)', None, None),
+    ("retailer_todo", "todo", "", 'Shopping', 'To-do list for “Shopping at retailers” (e.g. Bring!)', None, None),
+    ("retailer_script", "entity", "", 'Shopping', 'Own script for “Shopping at retailers” (gets the item list)', ["script"], None),
     ("home_network_write", "choice", "only_with_key", 'Storage & security', 'Changes from the home network (without HA)', ["all", "only_with_key"], None),
     ("nas_folder", "storage_place", "", "Storage & security",
      'Network storage (set up in HA: Settings → System → Storage → Add network storage, usage “Share”)', None, "FOOODIE_NAS"),
@@ -68,7 +72,7 @@ LIST: list[tuple[str, str, Any, str, str, Any, str | None]] = [
      ["off", "on"], None),
     ("ai_images", "choice", "auto", 'AI', 'AI images for recipes without a photo', ["auto", "home_assistant", "providers", "custom", "pollinations",
                                                                                     "off"], "AI_IMAGES"),
-    ("image_server", "text", "", 'AI', 'Own image server (optional), e.g. http://192.168.1.20:7860', None, "IMAGE_SERVER"),
+    ("image_server", "text", "", 'AI', 'Own image server (optional), e.g. http://imageserver.local:7860', None, "IMAGE_SERVER"),
     ("image_server_kind", "choice", "a1111", 'AI', 'Kind of image server', ["a1111", "fooocus", "openai"], "IMAGE_SERVER_KIND"),
 ]
 current: dict[str, Any] = {}
@@ -204,6 +208,7 @@ SOURCES = {"people": _people, "todo": _todo_lists, "phones": _phones, "ha_ai": _
 
 def form():
     from . import ha
+    from . import retailers
 
     fields, values = [], {}
     for k, t, s, g, b, a, _env in LIST:
@@ -211,6 +216,12 @@ def form():
             continue
         f = {"key": k, "field_type": t, "default": s, "group_name": _(g), "category": g, "text": _(b),
              "classify": a if isinstance(a, list) else None, "limits": a if isinstance(a, tuple) else None}
+        if k.startswith("retailer") and not retailers.offered():   # only where a retailer serves (for now Germany)
+            continue
+        if k == "retailers":                     # every retailer with its state (installed, signed in …)
+            found = retailers.status({x: value(x) for x in ("retailers", "retailer_todo", "retailer_script")})
+            f["classify"] = [[r["id"], r["name"]] for r in found]
+            f["retailers"] = found
         if k == "shopping_list":
             f["info_url"] = ("https://my.home-assistant.io/redirect/hacs_repository/"
                              "?owner=misterm2310&repository=einkaufslisten-card&category=integration")
@@ -219,6 +230,8 @@ def form():
                 f["classify"] = SOURCES[t]()
             except ha.ERRORS:              # HA not reachable: no choices
                 f["classify"] = []
+        if k == "retailer_todo":                 # a real to-do list only (todo.add_item), not the Einkaufsliste integration
+            f["classify"] = [x for x in f["classify"] or [] if str(x[0]).startswith("todo.")]
         if t == "entity":                        # entity from HA (friendly names); free text stays possible
             f["domains"] = a
             try:
@@ -267,6 +280,15 @@ def _check(k, v):
         return "%02d:%02d" % (int(h), int(m))
     if field_type == "days":
         return [t for t in DAYS if t in (v or [])]
+    if field_type == "retailers":
+        from . import retailers
+        return retailers.check_choice(v)
+    if k == "retailer_script":                # a script only – Fooodie calls nothing else for a retailer
+        from . import retailers
+        return retailers.check_script(v)
+    if k == "retailer_todo":
+        from . import retailers
+        return retailers.check_todo(v)
     if field_type in ("items", "phones", "people"):
         return [str(x).strip() for x in (v or []) if str(x).strip()]
     return str(v or "").strip()
@@ -293,6 +315,14 @@ def apply(new):
                                  % ", ".join(both))
             # both lists are stored together, as checked: a save that failed earlier (the file not writable) left the
             # other list in memory only – merged into the old file it could store a name in both
+            checked = {**checked, **pair}
+        if "retailer_todo" in checked or "shopping_list" in checked:   # as both will be after this save (under the lock)
+            from . import retailers
+            pair = {"retailer_todo": checked["retailer_todo"] if "retailer_todo" in checked else value("retailer_todo"),
+                    "shopping_list": checked["shopping_list"] if "shopping_list" in checked else retailers.own_list()}
+            retailers.check_destination(pair["retailer_todo"], pair["shopping_list"])
+            # both are stored together, as checked: one held in memory only after a failed save must not meet the
+            # other's old value in the file
             checked = {**checked, **pair}
         from . import options
         saved = options.save(checked)
