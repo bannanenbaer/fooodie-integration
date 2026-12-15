@@ -30,6 +30,7 @@ from typing import Any, TypedDict
 from . import activities
 from . import ai
 from . import assist
+from . import brands
 from . import classify
 from . import db as db
 from . import filters
@@ -54,6 +55,7 @@ from . import reminders
 from . import runtime
 from . import scanner
 from . import settings
+from . import timers
 from . import shopping
 from . import translation
 from .i18n import _
@@ -72,7 +74,8 @@ FILL_WAIT = 5
 SYSTEM = {"/shopping/fill", "/shopping/barcode", "/assist"}
 # Admin areas check for themselves (sidebar + admin)
 ADMIN_PATH = re.compile(r"^/(?:settings|setup|printer/|ai/|language/|activities|mealie|key|duplicates|filter|reminders/test|learning|db)")
-FREE = {"/device", "/remember", "/preferences", "/preferences/away", "/assist/cooking"}  # every confirmed person, not only voters
+FREE = {"/device", "/remember", "/preferences", "/preferences/away", "/assist/cooking", "/timers"}  # every confirmed person, not only voters
+TIMER_STOP = re.compile(r"^/timers/\d+/stop$")
 # “Listed users only”: without a confirmed device only what is shown around the house anyway (plan, vote, pictures)
 OPEN_GET = re.compile(r"^/(?:api/)?(?:status|me|plan|shopping/descriptions|poll|round|activities|languages|language/[a-z]{2,3}|image64/[\d_s]+)?$")
 PAGES = {"": ("panel.html", "text/html; charset=utf-8"), "/index.html": ("panel.html", "text/html; charset=utf-8"),
@@ -497,11 +500,12 @@ def import_trigger(url, who, auto=False, text=None, files=None):
     return jid
 
 
-# Batch import (e.g. from the HA script “Import recipes”): several links, taken over directly, message at the end
+# Batch import: from the HA script “Import recipes” several links taken over directly, message at the end;
+# from the card (review) they wait as previews and are reviewed one by one like a single link
 _batch: dict[str, dict[str, Any]] = {}      # batch_id -> {"jobs": [...], "already": [...], "error": [...]}
 
 
-def batch_import(urls, who, report=True):
+def batch_import(urls, who, report=True, review=False):
     plan.check_who(who)
     urls = [u.strip() for u in (urls if isinstance(urls, list) else str(urls or "").split()) if str(u).strip()]
     if not urls:
@@ -515,7 +519,7 @@ def batch_import(urls, who, report=True):
         if old:
             s["already"].append(old["title"])
             continue
-        s["jobs"].append(import_trigger(u, who, auto=True))
+        s["jobs"].append(import_trigger(u, who, auto=not review))
     sid = "%d" % (time.time() * 1000)
     _batch[sid] = s
     if not s["jobs"]:
@@ -1033,6 +1037,11 @@ def _import_job(jid, j):
     data["title"] = recipe_import.title_clean(data.get("title"))       # “… | Chefkoch” – new imports only (0.9.2)
     if isinstance(data.get("ingredients"), list):                        # “3 EL rote” + “vegane …” – new imports only
         data["ingredients"] = ingredients.lines_join(data["ingredients"])
+        # brand names out (“Backin” -> “Backpulver”), in the recipe's own language – new imports only
+        language = brands.language_of(data["ingredients"])            # unsure: product brands stay as they are
+        data["ingredients"] = [brands.plain(z, language) for z in data["ingredients"]]
+        keep = brands.kept(data["ingredients"])
+        data["steps"] = [brands.plain(z, language, prose=True, keep=keep) if isinstance(z, str) else z for z in data.get("steps") or []]
     if target:      # taking over from Mealie: replace the preliminary entry with the fresh data
         old = db.recipe(target["id"])
         data["mealie_slug"] = old["mealie_slug"]
@@ -1153,15 +1162,20 @@ def _recipe_shown(r):
     r["step_ingredients"] = ingredients.step_mapping(r["ingredients"], r["steps"], r["title"])
     # as shown: long steps split (stored steps and the editor stay as they are) – ingredients per part,
     # view_origin = index of the stored step (step pictures and notes belong to it)
-    view = ingredients.view_steps(r["steps"])
+    r["comments"] = db.rows("SELECT id, who, text, step, ts FROM comments WHERE recipe_id=? ORDER BY ts", r["id"])
+    # a stored step with a picture or a note stays a step of its own (also a “Tipp:” one): both stay reachable
+    keep = db.step_keep(r)
+    view = ingredients.view_steps(r["steps"], keep)
     r["view_steps"] = [t for t, _ in view]
     r["view_origin"] = [o for _, o in view]
-    r["view_info"] = ingredients.view_info(r["steps"])           # trivia cut from the steps, shown below them
-    split = len(view) != len(r["steps"]) or bool(r["view_info"])
-    r["view_ingredients"] = (ingredients.step_mapping(r["ingredients"], ingredients.mapped_view(r["steps"]), r["title"])
+    r["view_info"] = ingredients.view_info(r["steps"], keep)     # trivia and closing wishes, shown below the steps
+    r["view_tips"] = ingredients.view_tips(r["steps"], keep)     # per shown step: its tips (“TIPP: …” steps), to open
+    split = len(view) != len(r["steps"]) or bool(r["view_info"]) or any(r["view_tips"])
+    r["view_ingredients"] = (ingredients.step_mapping(r["ingredients"], ingredients.mapped_view(r["steps"], keep), r["title"])
                              if split else r["step_ingredients"])
-    r["view_components"] = ingredients.step_components(r["ingredients"], r["view_steps"])   # “Marinade from step 2”
-    r["comments"] = db.rows("SELECT id, who, text, step, ts FROM comments WHERE recipe_id=? ORDER BY ts", r["id"])
+    # “Marinade from step 2” – a tip is read with its step (two sauces, one of them in a tip: no wrong reference)
+    r["view_components"] = ingredients.step_components(r["ingredients"], [" ".join([t, *tp]) for t, tp in
+                                                                           zip(r["view_steps"], r["view_tips"], strict=True)])
     return r
 
 
@@ -1173,7 +1187,7 @@ def route(c, method, p, q, d, own=None):
         if not safe or (named and named != safe):
             raise plan.Error(_("This device is not confirmed yet: open “Fooodie” in the sidebar once – then this works here too."))
         d["who"] = who = safe
-        if p not in FREE:
+        if p not in FREE and not TIMER_STOP.match(p):   # timers.py checks who may itself (a kiosk tablet too)
             plan.check_who(safe)
     elif method == "POST" and p in SYSTEM and not safe:
         # filling the list and scanning change family data: an automation sends an API key (header X-Api-Key) – the HA
@@ -1226,6 +1240,7 @@ def route(c, method, p, q, d, own=None):
                     "recipes": db.one("SELECT COUNT(*) n FROM recipes WHERE status='ok'")["n"],
                 "without_source": db.one("SELECT COUNT(*) n FROM recipes WHERE status IN ('without_source','import_error')")["n"],
                 "preview": db.one("SELECT COUNT(*) n FROM recipes WHERE status='preview'")["n"], "ai_images": image_ai.away() != "off",
+                "timers": len(timers.running()),
                 "configure": may_configure(c), "setup": may_configure(c) and not _setup_done(),
                 "languages": translation.present(), "variant": "integration" if runtime.integration() else "app"}
     if p == "/plan":
@@ -1443,11 +1458,16 @@ def route(c, method, p, q, d, own=None):
             r["status"] = "ok"
             r["hint"] = None
             db.save_recipe(r, rid)
-            return recipe_short(db.recipe(rid))
+            fresh = db.recipe(rid)
+            if not fresh:                       # discarded meanwhile (another tap or device): nothing to accept any more
+                raise plan.Error(_('Recipe does not exist.'))
+            return recipe_short(fresh)
         if act in ("discard", "delete"):
-            if act == "discard" and r["status"] != "preview":
-                raise plan.Error(_('Only freshly imported recipes (preview) can be discarded.'))
-            if act == "delete":
+            if act == "discard":
+                # check and delete in one statement: a recipe accepted a moment ago (another tap or device) is not lost
+                if not db.changed("DELETE FROM recipes WHERE id=? AND status='preview'", rid):
+                    raise plan.Error(_('Only freshly imported recipes (preview) can be discarded.'))
+            else:
                 # delete for good: admins only; not while it is in the plan today or later
                 plan.check_admin(who)
                 planned = db.one("SELECT date FROM suggestions WHERE recipe_id=? AND date>=? ORDER BY date LIMIT 1", rid, str(plan.today()))
@@ -1455,7 +1475,7 @@ def route(c, method, p, q, d, own=None):
                     raise plan.Error(_('Still in the plan (%s) – replace it there first, then delete.') % planned["date"])
                 for t in ("ratings", "comments", "shopped"):
                     db.run("DELETE FROM %s WHERE recipe_id=?" % t, rid)
-            db.run("DELETE FROM recipes WHERE id=?", rid)
+                db.run("DELETE FROM recipes WHERE id=?", rid)
             folder = [d for d in (recipe_import.IMAGES, recipe_import.nas_images()) if d]
             for pf in [os.path.join(d, "%d%s.jpg" % (rid, e)) for d in folder for e in ("", "_small")] + \
                     [f for d in folder for f in glob.glob(os.path.join(d, "%d_s*.jpg" % rid))]:
@@ -1546,7 +1566,7 @@ def route(c, method, p, q, d, own=None):
         b = _picture(_image_path(m.group(1), m.group(2) is None, m.group(2)))
         return {"image": "data:image/jpeg;base64," + base64.b64encode(b).decode() if b is not None else None}
     if p == "/import/batch" and method == "POST":
-        return batch_import(d.get("urls"), who, report=d.get("report", True) is not False)
+        return batch_import(d.get("urls"), who, report=d.get("report", True) is not False, review=d.get("review") is True)
     if p == "/import" and method == "POST":
         plan.check_who(who)
         u = (d.get("url") or "").strip()
@@ -1683,6 +1703,15 @@ def route(c, method, p, q, d, own=None):
             return answer
         notes = shopping.for_remembered()
         return _print(address, _("Shopping list"), [(t, notes.get(t) or "") for t in items])
+    # ---- kitchen timers (cooking mode and every card; they run on the server, see timers.py)
+    if p == "/timers":
+        if method == "POST":
+            return {"timer": timers.start(who, d.get("seconds"), d.get("label"), d.get("recipe_id"), d.get("step")),
+                    "timers": timers.running()}
+        return {"timers": timers.running()}
+    m = re.match(r"^/timers/(\d+)/stop$", p)
+    if m and method == "POST":
+        return {"timers": timers.stop(who, m.group(1))}
     if p == "/round":
         if method == "POST":
             action = d.get("action")

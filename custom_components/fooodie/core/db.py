@@ -60,6 +60,11 @@ CREATE TABLE IF NOT EXISTS section_memory (name TEXT PRIMARY KEY, section TEXT);
 CREATE TABLE IF NOT EXISTS shopped (date TEXT, recipe_id INTEGER, ts REAL, PRIMARY KEY (date, recipe_id));
 -- shopping at retailers: what went into which retailer's cart (sent once, not again unless asked)
 CREATE TABLE IF NOT EXISTS retailer_sent (item TEXT, retailer TEXT, ts REAL, PRIMARY KEY (item, retailer));
+-- kitchen timers: kept with their end time, so they survive closing cooking mode, a restart and a crash (timers.py)
+CREATE TABLE IF NOT EXISTS timers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT, recipe_id INTEGER, step INTEGER, who TEXT, seconds REAL, end_ts REAL NOT NULL,
+  rang REAL, stopped REAL, created REAL
+);
 CREATE TABLE IF NOT EXISTS comments (
   id INTEGER PRIMARY KEY, recipe_id INTEGER NOT NULL, who TEXT, text TEXT NOT NULL, step INTEGER, ts REAL
 );
@@ -174,11 +179,23 @@ def transaction():
             raise
 
 
+def step_keep(r):
+    """Stored steps of a recipe with a picture: they stay steps of their own when shown (also a “Tipp:” one) – one place
+    for card, print and voice, so all count the steps alike. Notes do not count: adding or deleting one must not shift
+    the steps of a cooking session (a note on a tip step stays in the recipe's list of notes)."""
+    return {i for i, v in enumerate(r.get("step_images") or []) if v}
+
+
 def recipe(rid, full=True):
+    from . import brands                 # brand names out, in the recipe's own language (also recipes saved before 0.9.3.2)
     r = one("SELECT * FROM recipes WHERE id=?", rid)
     if r:
         r["ingredients"] = json.loads(r["ingredients"] or "[]")
         r["steps"] = json.loads(r["steps"] or "[]")
+        language = brands.language_of(r["ingredients"])        # unsure: product brands stay (shop names still go)
+        r["ingredients"] = [brands.plain(x, language) if isinstance(x, str) else x for x in r["ingredients"]]
+        keep = brands.kept(r["ingredients"])
+        r["steps"] = [brands.plain(x, language, prose=True, keep=keep) if isinstance(x, str) else x for x in r["steps"]]
         r["step_images"] = json.loads(r["step_images"]) if r.get("step_images") else []
         if not full:
             r.pop("steps")
