@@ -349,6 +349,38 @@ const FOOODIE_DE = {
 "read only": "nur lesen",
 "never": "nie",
 "tap to stop": "antippen zum Beenden",
+"Timers": "Timer",
+"⏱ Timers": "⏱ Timer",
+"What for? e.g. Turn the roast": "Wofür? z. B. Braten umdrehen",
+"What for?": "Wofür?",
+"Hours": "Stunden",
+"Seconds": "Sekunden",
+"h": "Std.",
+"min": "Min.",
+"s": "Sek.",
+"How often": "Wie oft",
+"Once": "Einmal",
+"Repeat every …": "Wiederholen alle …",
+"Daily at …": "Täglich um …",
+"times": "mal",
+"Timer": "Timer",
+"A timer needs at least 1 second.": "Ein Timer braucht mindestens 1 Sekunde.",
+"A repeating timer needs at least 1 minute.": "Ein wiederholender Timer braucht mindestens 1 Minute.",
+"⏱ {0} started": "⏱ {0} gestartet",
+"How long": "Wie lange",
+"Remind by push (on their phones)": "Per Push erinnern (auf ihren Handys)",
+"Start timer": "Timer starten",
+"{0} more": "noch {0}",
+"Stop": "Beenden",
+"Running timers": "Laufende Timer",
+"No speakers found in Home Assistant.": "Keine Lautsprecher in Home Assistant gefunden.",
+"Nobody may plan yet.": "Noch darf niemand planen.",
+"Volume for {0}": "Lautstärke für {0}",
+"(no phone under “Phones for reminders”)": "(kein Handy unter „Handys für Erinnerungen“)",
+"🔊 Try the timer announcement": "🔊 Timer-Ansage ausprobieren",
+"Announced on: {0}": "Angesagt auf: {0}",
+"Show advanced settings": "Erweiterte Einstellungen anzeigen",
+"iPhone/iPad: allow critical alerts once – Settings → Notifications → Home Assistant → Critical Alerts.": "iPhone/iPad: kritische Mitteilungen einmal erlauben – Einstellungen → Mitteilungen → Home Assistant → Kritische Hinweise.",
 "Step {0}": "Schritt {0}",
 "Time's up! – tap to stop": "Zeit ist um! – antippen zum Beenden",
 "ⓘ Tip": "ⓘ Tipp",
@@ -621,6 +653,22 @@ function _ingressState() {
   return window.__fooodieIngress = window.__fooodieIngress || { base: null, session: null, checked: 0, failed: 0, pending: null };
 }
 
+// the timer of a cooking step: minutes or hours in the six languages (“10–15 Minuten”: the lower value, “bake 20 minutes”,
+// “1 heure”, “2 uur”, “1 hour and 30 minutes”, “1 h 30 min”) -> minutes, or 0 when the step has no clear time.
+// A whole number only (“1,5 Stunden”, “1/2 hora”: no timer rather than a wrong one), the unit as a whole word (“2 oranges”)
+function fooodieStepMinutes(text) {
+  const m = String(text || "").match(/(?:^|[^\d.,/])(\d{1,4})(?:\s*(?:-|–|bis|to|à|a|tot)\s*(\d{1,4}))?\s*(Minuten|minutes?|minutos?|minuti|minuto|minuut|mins?|Min\.?|Stunden?|Std\.?|hours?|hrs?|h|heures?|horas?|ore|ora|uur|uren)(?![a-zà-ÿ])/i);
+  // a fraction (“1 / 2 hour”) or the end of a range whose start was no whole number (“1.5–2 hours”): no timer
+  const before = String(text).slice(0, m ? m.index + m[0].indexOf(m[1]) : 0);
+  if (!m || /\/\s*$/.test(before) || /[\d½¼¾⅓⅔⅛]\s*(?:-|–|bis|to|à|a|tot)\s*$/i.test(before)) return 0;
+  const hours = /^(?:st|h|ore|ora|uur|uren)/i.test(m[3]);
+  // the minutes after the hours count too; a full stop only after an abbreviation (“1 hr. 30 min.”) – “1 hour. 10 minutes
+  // before the end …” is a new sentence
+  const dot = /^(?:hrs?|h)$/i.test(m[3]) ? "\\.?" : "";
+  const plus = hours ? String(text).slice(m.index + m[0].length).match(new RegExp("^" + dot + /\s*(?:,|and|und|et|y|e|en)?\s*(\d{1,3})(?:\s*(?:-|–|bis|to|à|a|tot)\s*\d{1,3})?\s*(?:Minuten|minutes?|minutos?|minuti|minuto|minuut|mins?|Min\.?)(?![a-zà-ÿ])/.source, "i")) : null;
+  return Number(m[1]) * (hours ? 60 : 1) + (plus ? Number(plus[1]) : 0);
+}
+
 class AppleFooodieCard extends HTMLElement {
   static getConfigForm() {
     return { schema: [
@@ -646,7 +694,7 @@ class AppleFooodieCard extends HTMLElement {
       // a browser plays sound only after a tap: every tap while timers run (or in cooking mode) unlocks the ring of the
       // bar outside cooking mode – the tap that starts a timer and the one that closes cooking mode included
       this.shadowRoot.addEventListener("pointerdown", () => {
-        if (this._twWanted || this.shadowRoot.querySelector(".cook")) this._timerSound().unlock();
+        this._timerSound().unlock();                       // any tap: a timer started later on another device rings too
       }, { capture: true });
     }
     // remember pictures (https: as data: URL via HA) for all Fooodie cards on the device together – do not fetch again when switching pages
@@ -713,7 +761,7 @@ class AppleFooodieCard extends HTMLElement {
       bar.classList.toggle("alarm", ringing);
       bar.textContent = w.list.map((t) => {
         const r = this._timerRest(t, w);
-        return `${r <= 0 ? "⏰" : "⏱"} ${t.label} · ${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`;
+        return `${r <= 0 ? "⏰" : "⏱"} ${t.label} · ${this._timerClock(r)}`;
       }).join("   ");
       bar.title = ringing ? T("Time's up! – tap to stop") : "";
       if (ringing && !cooking && Date.now() - w.lastRing > 4000) { w.lastRing = Date.now(); this._timerSound().ring(); }
@@ -765,7 +813,11 @@ class AppleFooodieCard extends HTMLElement {
     this._tw = null;
   }
   // answered here: an older list still on its way does not bring it back (kept a minute, then the server knows)
-  _timerAnswered(id) { (this._answered = this._answered || new Map()).set(id, Date.now()); }
+  _timerAnswered(id) {
+    (this._answered = this._answered || new Map()).set(id, Date.now());
+    if (this._tw) this._tw.list = this._tw.list.filter((t) => t.id !== id);   // the bar outside rings it no more
+    if (this._twSeed) this._twSeed = this._twSeed.filter((t) => t.id !== id);
+  }
   // stop on the server; tried again (every 5 s, a few times) when the network was away – kept hidden here meanwhile.
   // A new start waits for stops still on their way: the server would otherwise hand back the timer being stopped.
   _timerKey(t) { return t.key || `${t.recipe_id}|${t.step}`; }   // recipe|step: from the server, or handed over
@@ -792,6 +844,10 @@ class AppleFooodieCard extends HTMLElement {
     const stopping = this._stopping || new Map();     // a stop still on its way: hidden however long it takes
     for (const [id, at] of gone) if (now - at > 60e3 && !stopping.has(id)) gone.delete(id);
     return (list || []).filter((t) => !gone.has(t.id));
+  }
+  _timerClock(r) {                                       // 9:05, or 1:02:05 from an hour on (a daily timer: 23:40:00)
+    const two = (n) => String(n).padStart(2, "0");
+    return r >= 3600 ? `${Math.floor(r / 3600)}:${two(Math.floor(r / 60) % 60)}:${two(r % 60)}` : `${Math.floor(r / 60)}:${two(r % 60)}`;
   }
   _timerRest(t, w) { return Math.max(0, Math.ceil(t.rest - (Date.now() - w.at) / 1000)); }
   // the egg-timer ring outside cooking mode (cooking mode has its own, allowed by the tap that set the timer)
@@ -835,7 +891,8 @@ class AppleFooodieCard extends HTMLElement {
     clearTimeout(this._goneTimer);
     this._goneTimer = setTimeout(() => {
       if (this.isConnected) return;
-      this._cookCleanup?.(); this._awakeOff();
+      this._cookCleanup?.(); this._awakeOff(); clearInterval(this._timerDialogTick);   // gone for good: the timer window too
+      if (this._timerDialog && this.shadowRoot.contains(this._timerDialog)) this._to();
       if (this._timerSnd) { this._timerSnd.close(); this._timerSnd = null; }   // iPhone/iPad allow only a few sound contexts
     }, 3000);
   }
@@ -1112,6 +1169,7 @@ class AppleFooodieCard extends HTMLElement {
       const state = JSON.stringify([p, s, v]);
       const same = state === this._dataState && !this._error;      // not this._state – that is the import progress display
       this._plan = p; this._status = s; this._pantry = v; this._error = null; this._dataState = state;
+      this.classList.toggle("no-ai", !!s && s.ai === false);   // no AI set up: its buttons (suggest, translate) are hidden
       this._loading = false;
       if (!same) this._render();
       this._searchSoon();                        // a day the AI searches a recipe for: look again soon, not in 2 minutes
@@ -1704,8 +1762,9 @@ class AppleFooodieCard extends HTMLElement {
       if ((this._view || "week") === "week" && this._plan.days.some((t) => t.suggestions.length))
         g1.append(this._wk("send", T("Send for vote"), () => this._pollSend()));
       if (!g1.children.length) g1.remove();
-      group_name().append(this._wk("spark", T("AI plan"), () => this._aiPlan(), "purple"),
-        this._wk("plus", T("Recipe"), () => { this._show("import"); }), this._wk("basket", T("Shopping"), () => { this._show("shopping"); }, "green"));
+      const tools = group_name();
+      if (s.ai !== false) tools.append(this._wk("spark", T("AI plan"), () => this._aiPlan(), "purple"));   // no AI set up: no AI button
+      tools.append(this._wk("plus", T("Recipe"), () => { this._show("import"); }), this._wk("basket", T("Shopping"), () => { this._show("shopping"); }, "green"));
       if (s.without_source || s.preview) group_name().append(this._wk("list", T`Review ${s.without_source + s.preview}`, () => { this._show("review"); }, "orange"));
       // the language is chosen in Settings → System (no “EN/DE” chip in the bar any more – it pushed the gear out on phones)
       const g3 = group_name();
@@ -1713,6 +1772,8 @@ class AppleFooodieCard extends HTMLElement {
       if (this._status && this._status.configure && this._c.direct) g3.append(this._wk("gear", "", () => { this._show("settings"); }, null, T("Settings")));
       strip.append(bar);
     } else strip.append(this._el("span", "read-only", T("view only")));
+    // own kitchen timers (h/m/s, repeating, daily): everyone who sees the plan, the kiosk tablet too
+    if (!compact) strip.prepend(this._wk("timer", "", () => { this._show("timers"); }, null, T("Timers")));
     // wall tablet (Kiosk Satellite): scan an empty package -> shopping list (also for the kiosk user, who otherwise only views)
     const scan = this._scanButton();
     if (scan) strip.prepend(scan);
@@ -1811,6 +1872,7 @@ class AppleFooodieCard extends HTMLElement {
       plus: '<path d="M12 5v14M5 12h14"/>',
       basket: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20.5" r="1"/><circle cx="17" cy="20.5" r="1"/>',
       items: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+      timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2h5"/>',
       help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/>',
       gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
       camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -2896,9 +2958,8 @@ class AppleFooodieCard extends HTMLElement {
         sheet.append(...this._stepTips(((shown.tips || [])[i] || []).map((x) => this._scaleText(x, factor, r.ingredients || []))));   // amounts follow the servings
         if (i === n - 1) for (const x of r.view_info || []) sheet.append(this._el("div", "small step-info", x));   // trivia: shown, but no step
         // at most 4 digits, not inside a longer number (no lookbehind: old Safari): linear on any step text
-        const m = steps[i].match(/(?:^|\D)(\d{1,4})(?:\s*(?:-|–|bis)\s*(\d{1,4}))?\s*(Minuten|Min\.?|Stunden?|Std\.?)/i);
-        if (m) {
-          const min = Number(m[1]) * (/^st/i.test(m[3]) ? 60 : 1);      // “10–15 Minuten”: the lower value (look early)
+        const min = fooodieStepMinutes(steps[i]);
+        if (min) {
           const tk = this._button(T`⏱ Timer ${min} min`, () => timer(min, i), "button c-timer");
           stepTimer = { button: tk, step: i, min };
           sheet.append(tk);
@@ -3359,6 +3420,125 @@ class AppleFooodieCard extends HTMLElement {
 
   async _show(kind, o = {}) {
     try { await this["_f_" + kind](o); } catch (e) { this._message(String(e.message || e), true); }
+  }
+
+  // ---------- own kitchen timers: once, “every 30 min, 4 times” or “daily at 18:00, 3 days”; chosen people get a push
+  async _f_timers() {
+    const f = this._window(T("⏱ Timers"));
+    let data;
+    this._timerDialog = f;
+    const firstAsked = Date.now();                       // the rest the answer reports counts from here
+    try { data = await this._api("timers"); } catch (x) { f.append(this._el("div", "none-yet", String(x.message || x))); return; }
+    if (this._timerDialog !== f || !this.shadowRoot.contains(f)) return;   // closed (or another one opened) meanwhile
+    const num = (max, v, name) => {
+      const i = this._el("input", "input timer-num"); i.type = "number"; i.min = "0"; i.max = String(max); i.value = String(v);
+      i.inputMode = "numeric"; i.setAttribute("aria-label", name); return i;
+    };
+    const label = Object.assign(this._el("input", "input"), { placeholder: T("What for? e.g. Turn the roast") });
+    label.setAttribute("aria-label", T("What for?"));
+    const h = num(167, 0, T("Hours")), m = num(59, 10, T("Minutes")), sec = num(59, 0, T("Seconds"));
+    const duration = this._el("div", "row timer-row");
+    duration.append(h, this._el("span", "small", T("h")), m, this._el("span", "small", T("min")), sec, this._el("span", "small", T("s")));
+    const kind = this._gselect("input select-field");
+    kind.setAttribute("aria-label", T("How often"));
+    const modes = [["once", T("Once")], ["repeat", T("Repeat every …")], ["daily", T("Daily at …")]];
+    for (const [v, n] of (this._status && this._status.demo ? modes.slice(0, 1) : modes)) {   // the demo: once only
+      const o = this._el("option", null, n); o.value = v; kind.append(o);
+    }
+    const at = this._el("input", "input"); at.type = "time"; at.value = "18:00"; at.setAttribute("aria-label", T("Daily at …"));
+    const times = num(60, 3, T("How often")); times.min = "1";
+    const timesText = this._el("span", "small");
+    const timesRow = this._el("div", "row timer-row"); timesRow.append(times, timesText);
+    const remind = new Set();
+    const people = this._el("div", "row timer-people");
+    for (const n of data.people || []) {
+      const l = this._el("label", "row"); const c = this._el("input"); c.type = "checkbox"; c.className = "switch";
+      c.addEventListener("change", () => { if (c.checked) remind.add(n); else remind.delete(n); });
+      l.append(c, this._el("span", "small", n)); people.append(l);
+    }
+    const show = () => {
+      duration.hidden = kind.value === "daily"; at.hidden = kind.value !== "daily"; timesRow.hidden = kind.value === "once";
+      timesText.textContent = kind.value === "daily" ? T("days") : T("times");
+    };
+    kind.addEventListener("change", show); show();
+    const go = this._button(T("Start timer"), async () => {
+      this._timerSound().unlock();                         // this tap allows the ring later (a browser rule)
+      const secs = Number(h.value || 0) * 3600 + Number(m.value || 0) * 60 + Number(sec.value || 0);
+      const n = Math.max(1, Math.min(60, Number(times.value) || 1));
+      const body = { label: label.value.trim() || T("Timer"), remind: [...remind] };
+      if (kind.value === "daily") {
+        const [hh, mm] = (at.value || "18:00").split(":").map(Number);
+        const next = new Date(); next.setHours(hh, mm, 0, 0);
+        if (next <= new Date()) next.setDate(next.getDate() + 1);   // today's time has passed: from tomorrow
+        Object.assign(body, { seconds: Math.max(1, Math.round((next - Date.now()) / 1000)), every: 86400, times: n - 1 });
+      } else {
+        if (secs < 1) { this._message(T("A timer needs at least 1 second."), true); return; }
+        if (kind.value === "repeat" && n > 1 && secs < 60) { this._message(T("A repeating timer needs at least 1 minute."), true); return; }
+        Object.assign(body, { seconds: secs }, kind.value === "repeat" && n > 1 ? { every: secs, times: n - 1 } : {});
+      }
+      const asked = Date.now();                          // the rest is counted from the question (the answer may wait)
+      const r = await this._run(() => this._api("timers", body), false);   // shown at once, the plan after
+      if (!r) return;
+      this._twSeed = [...(this._twSeed || []), { id: r.timer.id, key: "null|null", label: r.timer.label, end: asked + r.timer.rest * 1000 }];
+      this._twWanted = true; this._timersWatch();   // shown in the bar at once
+      this._message(T`⏱ ${r.timer.label} started`); this._load();
+      if (f.isConnected) this._to();                     // only this window – not one opened meanwhile
+    }, "button blue wide");
+    f.append(label, this._el("div", "small", T("How long")), duration, kind, at, timesRow);
+    // only someone who may plan can remind others (a kiosk tablet sets timers without)
+    if ((data.people || []).length && (data.people || []).includes(this._who)) {
+      f.append(this._el("div", "small", T("Remind by push (on their phones)")), people);
+    }
+    f.append(go);
+    // running timers (drawn again from the server every 5 s): stopping a repeating timer here ends it as a whole
+    const head = this._el("h4", null, T("Running timers"));
+    const list = this._el("div", "list");
+    f.append(head, list);
+    let shown = [], listAt = 0;                      // the list and when it was asked for
+    const line = (t) => {
+      const rest = Math.max(0, Math.round(t.rest - (Date.now() - listAt) / 1000));
+      const more = t.every && t.times && rest > 0 ? " · " + T`${t.times} more` : "";
+      return `${rest <= 0 ? "⏰" : "⏱"} ${t.label} · ${this._timerClock(rest)}${more}`;
+    };
+    const fill = (timers, asked) => {
+      if (asked < listAt) return;                          // an older list than the one shown: not drawn
+      shown = this._timersFresh(timers); listAt = asked;
+      if (shown.length) {                                // one from another device: the bar rings too (known even offline)
+        this._twSeed = [...(this._twSeed || []), ...shown.map((t) => ({ id: t.id, key: `${t.recipe_id}|${t.step}`, label: t.label, end: asked + t.rest * 1000 }))];
+        this._twWanted = true; this._timersWatch();
+      }
+      const focused = this.shadowRoot.activeElement && this.shadowRoot.activeElement.dataset.timer;   // keyboard: stay on it
+      list.replaceChildren(); head.hidden = !shown.length;
+      for (const t of shown) {
+        const z = this._el("div", "line"); const text = this._el("div", "text", line(t)); text.dataset.id = t.id;
+        z.append(text, this._button(T("Stop"), async () => {
+          // a repeating timer ends as a whole here (its next times too); the bar and cooking mode answer one ringing
+          const askedStop = Date.now();
+          const r = await this._run(() => this._api(`timers/${t.id}/stop`, { series: !!t.every }), false);
+          if (!r) return;
+          this._timerAnswered(t.id);                      // its other times go with the list below (not hidden here)
+          if (this._tw && this._tw.at <= askedStop) {     // the bar: what the server no longer has stops ringing at once
+            const open = new Set((r.timers || []).map((x) => x.id));
+            this._tw.list = this._tw.list.filter((x) => open.has(x.id));
+          }
+          fill(r.timers || [], askedStop);
+        }, "button small"));
+        z.lastChild.dataset.timer = String(t.id);
+        list.append(z);
+        if (focused === String(t.id)) z.lastChild.focus();
+      }
+    };
+    fill(data.timers || [], firstAsked);
+    let ticks = 0;
+    clearInterval(this._timerDialogTick);
+    const tick = this._timerDialogTick = setInterval(() => {
+      if (!this.shadowRoot.contains(f)) { clearInterval(tick); return; }   // closed: stop counting (not when the card is away a moment)
+      if (!this.isConnected) return;                       // away a moment: no requests meanwhile
+      list.querySelectorAll(".text").forEach((el) => { const t = shown.find((x) => String(x.id) === el.dataset.id); if (t) el.textContent = line(t); });
+      if (++ticks % 5) return;
+      const asked = Date.now();                          // new timers, answered ones, the next time of a series
+      this._api("timers").then((x) => { if (f.isConnected) fill(x.timers || [], asked); }).catch(() => { /* offline a moment */ });
+    }, 1000);
   }
 
   async _f_choose({ date, change }) {
@@ -3922,7 +4102,7 @@ class AppleFooodieCard extends HTMLElement {
         this._rz = null; this._ts = 0; this._load();
         this._message(x.away === "pollinations" ? T("AI image saved (free service Pollinations)") : T("AI image saved"));
         done();
-      }, "button ai");
+      }, "button ai ai-image");                         // its own setting (ai_images), not the text AI
       ai.title = T("The AI paints a matching photo of the dish (takes about 10–60 seconds)");
       w.append(openEl, ai, form);
     } else w.append(openEl, form);
@@ -4612,7 +4792,9 @@ AppleFooodieCard.prototype._settField = function (fd, w, values, mem) {
     home_assistant: "Home Assistant", pollinations: T("Free (Pollinations)"), off: T("Off"), on: T("On"), providers: T("AI provider"), custom: T("Own server"),
     a1111: "Automatic1111 / Forge", fooocus: "Fooocus-API", openai: T("OpenAI-compatible"),
     Mon: T("Mon"), Tue: T("Tue"), Wed: T("Wed"), Thu: T("Thu"), Fri: T("Fri"), Sat: T("Sat"), Sun: T("Sun") };
-  const z = this._el("label", "sett-row"); z.append(this._el("span", "sett-text", fd.text));
+  // a list of several controls is no label: a click on a name would switch the first control of the list
+  const z = this._el(["phones", "speakers", "push_people"].includes(fd.field_type) ? "div" : "label", "sett-row");
+  z.append(this._el("span", "sett-text", fd.text));
   let el;
   const selectionField = (pairs, empty) => {
     const sel = this._gselect("input select-field");
@@ -4669,6 +4851,36 @@ AppleFooodieCard.prototype._settField = function (fd, w, values, mem) {
       sel.addEventListener("change", () => { mapping.set(call_service, sel.value); write(); });
       line.append(this._el("span", null, "📱 " + name), sel);
       el.append(line);
+    }
+    z.classList.add("wide");
+  } else if (fd.field_type === "speakers" || fd.field_type === "push_people") {
+    // a list of choices, each with its own volume: ["media_player.kitchen=40", "Alex=80"]
+    const chosen = new Map((w || []).map((x) => { const [n, v] = String(x).split("="); return [n.trim(), Number(v) || 50]; }));
+    // the people who may plan as they are in the dialog right now (added a moment ago included)
+    const items = fd.field_type === "push_people" ? ((values && values.voters) || []).map((n) => [n, n]) : [...(fd.classify || [])];
+    for (const n of chosen.keys()) if (!items.some(([g]) => g === n)) items.push([n, n]);
+    el = this._el("div", "phone-list");
+    const write = () => mem(fd.key, [...chosen].map(([n, v]) => `${n}=${v}`), true);
+    if (!items.length) {
+      el.append(this._el("div", "small", fd.field_type === "speakers" ? T("No speakers found in Home Assistant.") : T("Nobody may plan yet.")));
+    }
+    for (const [id, name] of items) {
+      const line = this._el("div", "phone-row");
+      const on = this._el("input"); on.type = "checkbox"; on.className = "switch"; on.checked = chosen.has(id);
+      on.setAttribute("aria-label", name);
+      const vol = this._el("input"); vol.type = "range"; vol.min = "1"; vol.max = "100"; vol.step = "1";
+      vol.value = String(chosen.get(id) || 50); vol.disabled = !on.checked;
+      vol.setAttribute("aria-label", T`Volume for ${name}`);
+      const shown = this._el("span", "small", `${vol.value} %`);
+      on.addEventListener("change", () => { if (on.checked) chosen.set(id, Number(vol.value)); else chosen.delete(id); vol.disabled = !on.checked; write(); });
+      vol.addEventListener("input", () => { shown.textContent = `${vol.value} %`; });
+      vol.addEventListener("change", () => { if (on.checked) { chosen.set(id, Number(vol.value)); write(); } });
+      const noPhone = fd.field_type === "push_people" && !(fd.phones || []).includes(id);
+      line.append(this._el("span", null, (fd.field_type === "speakers" ? "🔊 " : "📱 ") + name + (noPhone ? " " + T("(no phone under “Phones for reminders”)") : "")), on, vol, shown);
+      el.append(line);
+    }
+    if (fd.field_type === "push_people") {
+      el.append(this._el("div", "small", T("iPhone/iPad: allow critical alerts once – Settings → Notifications → Home Assistant → Critical Alerts.")));
     }
     z.classList.add("wide");
   } else if (fd.field_type === "bool") {
@@ -4803,29 +5015,57 @@ AppleFooodieCard.prototype._settField = function (fd, w, values, mem) {
 };
 
 // Saves at once (text fields after a short pause) – no “Save” button to forget
-AppleFooodieCard.prototype._settSaver = function (values, status) {
+// onRefused: a save that did not go through – the dialog shows what the server holds again (what you see is what applies)
+AppleFooodieCard.prototype._settSaver = function (values, status, onRefused) {
   const pending = {};
   let clock = null, loud = false;
-  const send = async () => {
+  let running = Promise.resolve(true), stale = false;   // stale: a save failed and the stored values could not be read back
+  const send = () => (running = running.then(() => sendNow(), () => sendNow()));   // one after the other: now() waits for all
+  const sendNow = async () => {
     clearTimeout(clock); clock = null;
     const fresh = { ...pending }; for (const k of Object.keys(pending)) delete pending[k];
-    if (!Object.keys(fresh).length) return;
+    if (!Object.keys(fresh).length) {
+      if (stale && onRefused) {                          // read back what is stored now (the network may be back)
+        try {
+          for (const [k, v] of Object.entries((await this._api("settings")).values || {})) if (!(k in pending)) values[k] = v;   // newer edits stay
+          stale = false; onRefused();
+        } catch (x) { /* still away */ }
+      }
+      return !stale;
+    }
     // a message only for a tap (switch, choice) – not at every pause while typing; the line below shows each save
     const shout = loud; loud = false;
     const mine = status ? (status._seq = (status._seq || 0) + 1) : 0;   // on the line itself: one per dialog, every saver
     if (status) status.textContent = T("Saving …");
     const r = await this._run(() => this._api("settings", { values: fresh }), false);
     if (!r && status && status._seq === mine) status.textContent = "";              // the error is shown as a message
-    if (r) { Object.assign(values, r.values || {}); if (status && status._seq === mine) status.textContent = r.saved ? T("✓ Saved – applies immediately") : T("✓ Applied (not saved permanently)"); }
+    if (r) {
+      stale = false;                                      // the answer holds every stored value
+      // changed again while this save was on its way: the newer value stays (it is saved next)
+      for (const [k, v] of Object.entries(r.values || {})) if (!(k in pending)) values[k] = v; if (status && status._seq === mine) status.textContent = r.saved ? T("✓ Saved – applies immediately") : T("✓ Applied (not saved permanently)"); }
+    if (r && ["ai_providers", "ai_ha", "ai_images"].some((k) => k in fresh)) { this._ts = 0; this._load(); }   // AI buttons show at once
     if (r && ("retailer_todo" in fresh || "retailer_script" in fresh)) {   // a retailer may be ready now
       this.shadowRoot.querySelectorAll(".retailer-choice").forEach((e) => e._refresh && e._refresh());
     }
     if (r && r.voice_assistant && r.voice_assistant.message) this._message(r.voice_assistant.message);
     else if (r && shout && (!status || status._seq === mine)) this._message(r.saved ? T("✓ Saved – applies immediately") : T("✓ Applied (not saved permanently)"));   // the line below is often out of view
     if (r && status) setTimeout(() => { if (status._seq === mine) status.textContent = ""; }, 4000);   // only this save's line, not a newer one
+    if (!r && onRefused) {                               // refused (the message says why) or offline: show what applies
+      try {
+        for (const [k, v] of Object.entries((await this._api("settings")).values || {})) if (!(k in pending)) values[k] = v;   // newer edits stay
+        stale = false;
+      } catch (x) { stale = true; }                       // offline: the dialog may show what is not stored – “Try” waits
+      onRefused();
+    }
+    return !!r;
   };
   const mem = (k, v, instant) => { pending[k] = v; loud = loud || !!instant; clearTimeout(clock); clock = setTimeout(send, instant ? 50 : 900); };
-  mem.now = send;
+  // everything shown is stored: also edits made while this flush ran (a readback redraws, a tap comes in)
+  mem.now = async () => {
+    let ok = await send();
+    for (let i = 0; i < 3 && Object.keys(pending).length; i++) ok = await send();
+    return ok && !Object.keys(pending).length;
+  };
   return mem;
 };
 
@@ -4854,12 +5094,28 @@ AppleFooodieCard.prototype._f_settings = async function (o = {}) {
   nav.setAttribute("role", "tablist");
   f.before(nav); f.append(content);           // the tab bar stays above the scrolling content
   let mem = null;
+  // a switch that has details (fields that “require” it): show or hide them at once when it changes
+  const switches = new Set(e.fields.map((fd) => fd.requires).filter(Boolean));
+  const advanced = () => this._remembered("sett_advanced", false);
   const renderCat = (k, content) => {
-    const fields = e.fields.filter((fd) => fd.category === k);
+    const fields = e.fields.filter((fd) => fd.category === k)
+      .filter((fd) => (!fd.requires || e.values[fd.requires]) && (!fd.advanced || advanced()));
     if (fields.length) {
       const box = this._el("div", "sett-group");
-      for (const fd of fields) box.append(this._settField(fd, e.values[fd.key], e.values, mem));
+      const save = (key, v, instant) => {
+        mem(key, v, instant); e.values[key] = v;
+        if (switches.has(key)) setTimeout(() => render_view(this._settCat), 0);
+      };
+      for (const fd of fields) box.append(this._settField(fd, e.values[fd.key], e.values, save));
       content.append(box);
+    }
+    if (k === "Reminders" && e.values.timer_announce) {
+      const res = this._el("div", "small");
+      content.append(this._button(T("🔊 Try the timer announcement"), async () => {
+        if (!(await mem.now())) return;               // the last change did not save: not tried with old settings
+        const r = await this._run(() => this._api("timers/announce", {}), false);
+        res.textContent = r ? T`Announced on: ${r.announced.join(", ")}` : "";
+      }, "button"), res);
     }
     if (k === "People") content.append(this._el("div", "small editor-help", T("Names as shown in Home Assistant. Only Home Assistant administrators can open these settings.")));
     if (k === "Planning") { const b = this._el("div"); content.append(b); this._activitiesConfigure(b); }
@@ -4902,13 +5158,15 @@ AppleFooodieCard.prototype._f_settings = async function (o = {}) {
   };
   const render_view = (g) => {
     if (mem) mem.now();                         // still typing? save before switching
+    const again = g === this._settCat && content.isConnected;   // the same tab drawn again (a switch): stay where you were
+    const scroll = again ? f.scrollTop : 0;
     this._settCat = g;
     nav.querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.k === g); b.setAttribute("aria-selected", String(b.dataset.k === g)); });
     const on = nav.querySelector("button.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
     f.scrollTop = 0;
     content.replaceChildren();
     status.textContent = "";
-    mem = this._settSaver(e.values, status);
+    mem = mem || this._settSaver(e.values, status, () => render_view(this._settCat));   // one save queue for the whole dialog: saves never overtake
     const group = GROUPS.find((x) => x[0] === g) || GROUPS[0];
     for (const k of group[3]) {
       const name = (kats.find(([x]) => x === k) || [])[1];
@@ -4918,7 +5176,16 @@ AppleFooodieCard.prototype._f_settings = async function (o = {}) {
       renderCat(k, part);
       if (part.children.length > 1) content.append(part);
     }
+    // rarely needed details (e.g. the text-to-speech engine): only with this switch – remembered on this device
+    if (e.fields.some((fd) => fd.advanced)) {
+      const row = this._el("label", "sett-row sett-advanced");
+      const sw = this._el("input"); sw.type = "checkbox"; sw.className = "switch"; sw.checked = advanced();
+      sw.addEventListener("change", () => { this._mem("sett_advanced", sw.checked); render_view(this._settCat); });
+      row.append(this._el("span", "sett-text", T("Show advanced settings")), sw);
+      content.append(row);
+    }
     content.append(status);
+    f.scrollTop = scroll;
   };
   for (const [g, icon, name, members] of GROUPS) {
     if (!members.some((k) => kats.some(([x]) => x === k))) continue;
@@ -5603,6 +5870,7 @@ a.button { color: inherit; text-decoration:none; display:inline-block; }
 .c-text.long { font-size: clamp(19px, 2.3vw, 28px); line-height:1.4; }
 .c-number { font-size:15px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color: var(--ef-accent); }
 .c-text { font-size: clamp(22px, 3.4vw, 40px); line-height:1.35; font-weight:550; max-width: 30em; }
+:host(.no-ai) .ai:not(.ai-image) { display: none !important; }   /* the image button has its own setting */
 .timer-pill { all:unset; position:fixed; left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom, 0px));
   z-index:14; box-sizing:border-box; cursor:pointer; padding:10px 16px; border-radius:999px; font: 600 15px var(--ef-font);
   color:#fff; background: rgba(40,40,42,.92); box-shadow: 0 6px 24px rgba(0,0,0,.35); max-width:90vw; white-space:nowrap;

@@ -2,9 +2,13 @@
 
 [English](../CHANGELOG.md) · [Deutsch](de.md) · [Español](es.md) · **Français** · [Italiano](it.md) · [Nederlands](nl.md)
 
-## 0.9.3.2 – minuteurs qui continuent, sans marques (version de test)
+## 0.9.3.3 – minuteurs qui continuent et s'annoncent, nouvelles fonctions désactivées par défaut
+- **Minuteurs personnels :** le bouton ⏱ de la barre crée des minuteurs à toi – une fois, « toutes les 30 minutes, 4 fois » ou « chaque jour à 18:00, 3 jours » – et qui reçoit un push quand il sonne (seulement qui peut planifier ; jamais une tablette kiosque). Les minuteurs d'étape comprennent maintenant minutes et heures en anglais, français, espagnol, italien et néerlandais, et « 1 heure 30 minutes ».
 - **Minuteurs de cuisine :** un minuteur d'étape sonne maintenant comme un minuteur à œuf, le bord de l'écran clignote en rouge et le téléphone vibre jusqu'à ce que tu touches le minuteur. Pour une plage (« 10–12 minutes »), la valeur basse est prise.
-- **Les minuteurs continuent :** Fooodie les garde – fermer le mode cuisine, un autre appareil, un redémarrage ou un plantage ne les arrêtent plus, et chacun sonne exactement une fois. Hors du mode cuisine, une barre sur la carte montre ceux qui tournent ; quand l'un arrive à terme, elle passe au rouge et sonne jusqu'à ce qu'on la touche – sur une page Fooodie ouverte (les annonces sur haut-parleurs et téléphones arrivent dans la prochaine version ; un minuteur sans réponse se tait après 12 heures). Un minuteur arrêté sur un appareil disparaît sur les autres.
+- **Les minuteurs continuent :** Fooodie les garde – fermer le mode cuisine, un autre appareil, un redémarrage ou un plantage ne les arrêtent plus, et chacun sonne exactement une fois. Hors du mode cuisine, une barre sur la carte montre ceux qui tournent ; quand l'un arrive à terme, elle passe au rouge et sonne jusqu'à ce qu'on la touche – sur une page Fooodie ouverte. Un minuteur arrêté sur un appareil disparaît sur les autres.
+- **Annonce (désactivée par défaut) :** Réglages → Rappels peut annoncer un minuteur qui sonne sur des haut-parleurs – chacun à son volume, rétabli ensuite –, par un script à toi ou par un push critique qui sonne même en mode silencieux.
+- **Les nouvelles fonctions sont désactivées sur une nouvelle installation :** recherche de recettes sur le web, rappels et images IA. Une installation existante garde ce qu'elle avait. Sans IA configurée, les boutons IA sont masqués.
+- **Étapes :** une étape qui renvoie seulement à la page de la recette (« regarde la vidéo ci-dessus ») apparaît sous les étapes, pas comme étape de cuisine.
 - **Sans marques :** « Backin » devient levure chimique, « REWE Beste Wahl Butter » beurre – dans la recette, ses étapes et la liste de courses.
 - **Mode cuisine :** une étape « Astuce : » devient un ⓘ à déplier à l'étape précédente ; les salutations de la fin passent sous les étapes.
 - **Rappels :** restes, restaurant et tes propres activités ne signalent plus « pas encore sur la liste de courses ».

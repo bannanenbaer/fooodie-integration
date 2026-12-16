@@ -2,9 +2,13 @@
 
 **English** · [Deutsch](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/de.md) · [Español](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/es.md) · [Français](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/fr.md) · [Italiano](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/it.md) · [Nederlands](https://github.com/bannanenbaer/fooodie/blob/main/fooodie/changelog/nl.md)
 
-## 0.9.3.2 – kitchen timers that keep running, no brand names (test version)
+## 0.9.3.3 – kitchen timers that keep running and announce themselves, new features off by default
+- **Own timers:** the ⏱ button in the bar sets timers of your own – once, “every 30 minutes, 4 times” or “daily at 18:00, 3 days” – and who gets a push when it rings (only people who may plan; a kiosk tablet never). Step timers now also understand minutes and hours in English, French, Spanish, Italian and Dutch, and “1 hour 30 minutes”.
 - **Kitchen timers:** a step timer now rings like an egg timer, the screen edge pulses red and the phone vibrates until you tap the timer. For a time range (“10–12 minutes”) the lower value is used.
-- **Timers keep running:** they are kept by Fooodie itself – closing cooking mode, another device, a restart or a crash no longer stops them, and each rings exactly once. Outside cooking mode a bar on the card shows running timers; when one is due it turns red and rings until tapped – on a Fooodie page that is open (announcements on speakers and phones follow in the next version; an unanswered timer goes quiet after 12 hours). A timer stopped on one device is gone on the others.
+- **Timers keep running:** they are kept by Fooodie itself – closing cooking mode, another device, a restart or a crash no longer stops them, and each rings exactly once. Outside cooking mode a bar on the card shows running timers; when one is due it turns red and rings until tapped – on a Fooodie page that is open. A timer stopped on one device is gone on the others.
+- **Announcement (off by default):** Settings → Reminders can announce a ringing timer on speakers – each at its own volume, set back afterwards – by a script of your own, or as a critical push that sounds even in silent mode.
+- **New features start switched off on a new install:** web recipe search, reminders and AI images. An install from before keeps what it had. Without any AI set up the AI buttons are hidden.
+- **Steps:** a step that only points to the recipe page (“watch the video above”) is shown below the steps, not as a step to cook.
 - **No brand names:** “Backin” becomes baking powder, “REWE Beste Wahl Butter” butter – in the recipe, its steps and the shopping list.
 - **Cooking mode:** a “Tip:” step becomes an ⓘ to open at the step before it; greetings at the end move below the steps.
 - **Reminders:** leftovers, eating out and your own activities no longer cause “not on the shopping list yet”.

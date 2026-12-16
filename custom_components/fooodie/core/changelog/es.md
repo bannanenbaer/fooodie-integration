@@ -2,9 +2,13 @@
 
 [English](../CHANGELOG.md) · [Deutsch](de.md) · **Español** · [Français](fr.md) · [Italiano](it.md) · [Nederlands](nl.md)
 
-## 0.9.3.2 – temporizadores que siguen, sin marcas (versión de prueba)
+## 0.9.3.3 – temporizadores que siguen y se anuncian, funciones nuevas desactivadas de inicio
+- **Temporizadores propios:** el botón ⏱ de la barra crea temporizadores propios – una vez, «cada 30 minutos, 4 veces» o «cada día a las 18:00, 3 días» – y a quién avisar por push (solo quien puede planificar; nunca una tableta quiosco). Los temporizadores de paso entienden ahora minutos y horas en inglés, francés, español, italiano y neerlandés, y «1 hora 30 minutos».
 - **Temporizadores de cocina:** un temporizador de paso suena ahora como un reloj de cocina, el borde de la pantalla parpadea en rojo y el móvil vibra hasta que tocas el temporizador. Con un intervalo («10–12 minutos») se usa el valor inferior.
-- **Los temporizadores siguen:** los guarda Fooodie – cerrar el modo cocina, otro dispositivo, un reinicio o un fallo ya no los paran, y cada uno suena exactamente una vez. Fuera del modo cocina una barra en la tarjeta muestra los que están en marcha; al vencer uno se pone roja y suena hasta que la tocas – en una página de Fooodie abierta (los avisos por altavoces y móviles llegan en la próxima versión; un temporizador sin respuesta se calla a las 12 horas). Uno parado en un dispositivo desaparece en los demás.
+- **Los temporizadores siguen:** los guarda Fooodie – cerrar el modo cocina, otro dispositivo, un reinicio o un fallo ya no los paran, y cada uno suena exactamente una vez. Fuera del modo cocina una barra en la tarjeta muestra los que están en marcha; al vencer uno se pone roja y suena hasta que la tocas – en una página de Fooodie abierta. Uno parado en un dispositivo desaparece en los demás.
+- **Aviso (desactivado de inicio):** en Ajustes → Recordatorios un temporizador que suena se puede anunciar en altavoces – cada uno con su volumen, restablecido después –, con un script propio o como push crítica que suena incluso en silencio.
+- **Las funciones nuevas empiezan desactivadas en una instalación nueva:** búsqueda de recetas en la web, recordatorios e imágenes IA. Una instalación anterior conserva lo que tenía. Sin IA configurada se ocultan los botones de IA.
+- **Pasos:** un paso que solo remite a la página de la receta («mira el vídeo de arriba») aparece debajo de los pasos, no como paso de cocina.
 - **Sin marcas:** «Backin» pasa a ser levadura química y «REWE Beste Wahl Butter» mantequilla – en la receta, sus pasos y la lista de la compra.
 - **Modo cocina:** un paso «Consejo:» se convierte en un ⓘ desplegable en el paso anterior; los saludos del final pasan debajo de los pasos.
 - **Recordatorios:** sobras, comer fuera y tus propias actividades ya no avisan «aún no está en la lista de la compra».

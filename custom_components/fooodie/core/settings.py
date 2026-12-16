@@ -37,18 +37,25 @@ LIST: list[tuple[str, str, Any, str, str, Any, str | None]] = [
     ("only_main_dishes", "bool", True, 'Planning', 'AI plan only with main dishes (no cakes, desserts, sides)', None, None),
     ("weekday_effort", "choice", "medium", 'Planning', 'Mon–Fri at most this much effort (AI plan)', ["simple", "medium", "any"], None),
     ("weekday_cost", "choice", "medium", 'Planning', 'Mon–Fri at most this expensive (AI plan)', ["cheap", "medium", "any"], None),
-    ("search_recipes", "bool", True, 'Import', 'No matching recipe: search the web and import the best-rated one', None, None),
+    ("search_recipes", "bool", False, 'Import', 'No matching recipe: search the web and import the best-rated one', None, None),
     ("decision", "choice", "majority", 'Voting', 'A dish is decided when …', ["majority", "all"], None),
     ("draw_days_before", "number", 1, 'Voting', 'Without a decision, draw lots this many days before', (0, 7), None),
-    ("vote_remind", "bool", True, 'Reminders', 'Remind about open votes', None, None),
+    ("vote_remind", "bool", False, 'Reminders', 'Remind about open votes', None, None),
     ("vote_time", "clock", "18:00", 'Reminders', "… at", None, None),
-    ("thaw_remind", "bool", True, 'Reminders', 'Remind in the evening to thaw (meat/fish the next day)', None, None),
+    ("thaw_remind", "bool", False, 'Reminders', 'Remind in the evening to thaw (meat/fish the next day)', None, None),
     ("thaw_time", "clock", "19:00", 'Reminders', "… at", None, None),
-    ("shopping_check", "bool", True, 'Reminders', "Notify when something for the next day hasn't been bought yet", None, None),
+    ("shopping_check", "bool", False, 'Reminders', "Notify when something for the next day hasn't been bought yet", None, None),
     ("shopping_time", "clock", "17:00", 'Reminders', "… at", None, None),
     ("shopping_list", "todo", "todo.shopping_list", 'Shopping', 'Shopping list in Home Assistant (ingredients are added there)', None, "FOOODIE_LIST"),
     ("no_shopping_days", "days", ["Sun"], 'Shopping', 'Shopping is not possible on these days', None, None),
     ("notify", "phones", [], 'Reminders', 'Phones for reminders (found in Home Assistant)', None, "FOOODIE_PHONES"),
+    # kitchen timers (announce.py): off by default; the details only show when it is switched on
+    ("timer_announce", "bool", False, 'Reminders', 'Announce kitchen timers through Home Assistant when they ring', None, None),
+    ("timer_speakers", "speakers", [], 'Reminders', 'Speakers (volume for the announcement – the volume before is set back)', ["media_player"], None),
+    ("timer_push", "push_people", [], 'Reminders', 'Critical push to the phones of (sounds even in silent mode; volume per person on iPhone/iPad)', None, None),
+    ("timer_tts", "entity", "", 'Reminders',
+     'Text-to-speech engine (voice, language and speed are set in Home Assistant; empty: the first one)', ["tts"], None),
+    ("timer_script", "entity", "", 'Reminders', 'Own script when a timer rings (gets label and message)', ["script"], None),
     ("print_script", "entity", "", 'Shopping', 'Script that prints the shopping list (optional), e.g. script.print_shopping_list', ["script"],
      "FOOODIE_PRINT_SCRIPT"),
     ("printer", "text", "", 'Shopping', 'Network printer for recipes and the shopping list (IP address, optional – “Find printer” in the setup)', None,
@@ -70,12 +77,17 @@ LIST: list[tuple[str, str, Any, str, str, Any, str | None]] = [
     ("ai_providers", "providers", [], "AI", 'More AI providers (asked in this order)', None, None),
     ("voice_assistant", "choice", "off", "Language", 'Voice assistant (Assist): “What\'s for dinner today?”, cooking step by step, shopping list',
      ["off", "on"], None),
-    ("ai_images", "choice", "auto", 'AI', 'AI images for recipes without a photo', ["auto", "home_assistant", "providers", "custom", "pollinations",
+    ("ai_images", "choice", "off", 'AI', 'AI images for recipes without a photo', ["auto", "home_assistant", "providers", "custom", "pollinations",
                                                                                     "off"], "AI_IMAGES"),
     ("image_server", "text", "", 'AI', 'Own image server (optional), e.g. http://imageserver.local:7860', None, "IMAGE_SERVER"),
     ("image_server_kind", "choice", "a1111", 'AI', 'Kind of image server', ["a1111", "fooocus", "openai"], "IMAGE_SERVER_KIND"),
 ]
 current: dict[str, Any] = {}
+# shown only while this switch is on (the card hides them, settings stay as they are)
+REQUIRES = {"timer_speakers": "timer_announce", "timer_push": "timer_announce", "timer_tts": "timer_announce",
+            "timer_script": "timer_announce"}
+# shown only with “Show advanced settings”
+ADVANCED = {"timer_tts", "timer_script"}
 # Only the app has a network share (/share), a direct port and a Supervisor – the integration leaves these out
 APP_ONLY = {"nas_folder", "nas_mode", "nas_from_mb", "home_network_write"}
 
@@ -102,11 +114,43 @@ def in_both(voters, read_only):
     return sorted(_names(voters) & _names(read_only))
 
 
+# Features new installs start with switched off (0.9.3.3): an install from before keeps what it had – the old default is
+# stored for it once (defaults_version), so nothing changes for it without the admin.
+DEFAULTS_VERSION = 2
+_unsaved: dict[str, Any] = {}
+OLD_DEFAULTS = {"search_recipes": True, "vote_remind": True, "thaw_remind": True, "shopping_check": True, "ai_images": "auto"}
+
+
+def _defaults_migrate():
+    """Once: an install from before (settings stored) gets the old defaults stored; a new one writes nothing at start –
+    its mark goes along with the admin's first save (so a start never creates the settings file before the app took
+    the old ones over from the Supervisor)."""
+    if max(current.get("defaults_version", 0), _unsaved.get("defaults_version", 0)) >= DEFAULTS_VERSION:
+        return
+    # nothing stored: a new install – an install in use always has its people stored (nobody can plan without them),
+    # so this needs no look into the database (which may be locked or busy right at start)
+    if not any(k != "defaults_version" for k in current):
+        _unsaved["defaults_version"] = DEFAULTS_VERSION
+        return
+    # an old default only where nothing else decides: not stored, not waiting to be stored, not set in the app's
+    # environment (AI_IMAGES=off)
+    env = {x[0]: x[6] for x in LIST}
+    keep = {k: v for k, v in OLD_DEFAULTS.items()
+            if k not in current and k not in _unsaved and not (env.get(k) and runtime.get(env[k]))}
+    new = {**keep, "defaults_version": DEFAULTS_VERSION}
+    from . import options
+    if not options.save(new):            # not stored (file not writable): it goes along with the next save of the admin,
+        _unsaved.update({k: v for k, v in new.items() if k not in _unsaved})   # so a new install is never taken for an old one
+    current.update(new)
+
+
 def load():
     """At start: read the settings of the app (own file; the first time taken over from the HA app configuration)."""
     from . import options
     current.clear()
     current.update(options.read(OPTIONS))
+    _defaults_migrate()
+    current.update({k: v for k, v in _unsaved.items() if k != "defaults_version"})   # what waits to be stored applies
     both = in_both(current.get("voters"), current.get("read_only"))
     if both:
         print(_("Settings: %s listed both in voters and in read_only – they keep the voter rights until they are removed "
@@ -215,7 +259,8 @@ def form():
         if k in APP_ONLY and runtime.integration():
             continue
         f = {"key": k, "field_type": t, "default": s, "group_name": _(g), "category": g, "text": _(b),
-             "classify": a if isinstance(a, list) else None, "limits": a if isinstance(a, tuple) else None}
+             "classify": a if isinstance(a, list) else None, "limits": a if isinstance(a, tuple) else None,
+             "requires": REQUIRES.get(k), "advanced": k in ADVANCED}
         if k.startswith("retailer") and not retailers.offered():   # only where a retailer serves (for now Germany)
             continue
         if k == "retailers":                     # every retailer with its state (installed, signed in …)
@@ -233,6 +278,15 @@ def form():
         if k == "retailer_todo":                 # a real to-do list only (todo.add_item), not the Einkaufsliste integration
             own = retailers.own_list()           # and not the shopping list itself: its lines would come back onto it
             f["classify"] = [x for x in f["classify"] or [] if str(x[0]).startswith("todo.") and x[0] != own]
+        if t == "speakers":                      # media players of HA, each with its volume
+            try:
+                f["classify"] = _entities(a)
+            except ha.ERRORS:              # HA not reachable: none offered
+                f["classify"] = []
+        if t == "push_people":                   # who may plan – a kiosk (may only view) never gets a push
+            f["classify"] = [[n, n] for n in _in_force("voters")]
+            from . import api                     # the phones in force (also those only in the app's options)
+            f["phones"] = sorted(api.phones())
         if t == "entity":                        # entity from HA (friendly names); free text stays possible
             f["domains"] = a
             try:
@@ -290,6 +344,17 @@ def _check(k, v):
     if k == "retailer_todo":
         from . import retailers
         return retailers.check_todo(v)
+    if field_type in ("speakers", "push_people"):     # ["name=volume"], the volume 1–100
+        res = []
+        for entry in v or []:
+            name, _sep, level = str(entry).partition("=")
+            if name.strip():
+                try:
+                    n = max(1, min(100, int(level)))
+                except ValueError:
+                    raise ValueError(_('%s: volume 1 to 100') % _(text)) from None
+                res.append("%s=%d" % (name.strip(), n))
+        return res
     if field_type in ("items", "phones", "people"):
         return [str(x).strip() for x in (v or []) if str(x).strip()]
     return str(v or "").strip()
@@ -326,7 +391,11 @@ def apply(new):
             # other's old value in the file
             checked = {**checked, **pair}
         from . import options
-        saved = options.save(checked)
+        saved = options.save({**_unsaved, **checked})
+        if saved:
+            _unsaved.clear()
+        else:                            # not stored either: the waiting migration values take the admin's choice
+            _unsaved.update({k: v for k, v in checked.items() if k in _unsaved})
         current.update(checked)
         for k, v in checked.items():
             _set_env(k, v)

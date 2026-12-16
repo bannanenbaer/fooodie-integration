@@ -2,9 +2,13 @@
 
 [English](../CHANGELOG.md) · [Deutsch](de.md) · [Español](es.md) · [Français](fr.md) · [Italiano](it.md) · **Nederlands**
 
-## 0.9.3.2 – kookwekkers die doorlopen, geen merknamen (testversie)
+## 0.9.3.3 – kookwekkers die doorlopen en zich aankondigen, nieuwe functies standaard uit
+- **Eigen wekkers:** de ⏱-knop in de balk zet eigen wekkers – één keer, „elke 30 minuten, 4 keer” of „dagelijks om 18:00, 3 dagen” – en wie een push krijgt als hij afgaat (alleen wie mag plannen; een kiosktablet nooit). Stapwekkers begrijpen nu ook minuten en uren in het Engels, Frans, Spaans, Italiaans en Nederlands, en „1 uur 30 minuten”.
 - **Kookwekkers:** een stapwekker gaat nu af als een eierwekker, de schermrand knippert rood en de telefoon trilt tot je op de wekker tikt. Bij een bereik („10–12 minuten”) geldt de laagste waarde.
-- **Wekkers lopen door:** Fooodie houdt ze zelf bij – de kookmodus sluiten, een ander apparaat, een herstart of crash houden ze niet meer tegen, en elke wekker gaat precies één keer af. Buiten de kookmodus toont een balk op de kaart de lopende wekkers; is er een klaar, dan wordt die rood en gaat af tot je tikt – op een geopende Fooodie-pagina (meldingen via speakers en telefoons volgen in de volgende versie; een wekker zonder antwoord zwijgt na 12 uur). Een wekker die op één apparaat is gestopt, is ook op de andere weg.
+- **Wekkers lopen door:** Fooodie houdt ze zelf bij – de kookmodus sluiten, een ander apparaat, een herstart of crash houden ze niet meer tegen, en elke wekker gaat precies één keer af. Buiten de kookmodus toont een balk op de kaart de lopende wekkers; is er een klaar, dan wordt die rood en gaat af tot je tikt – op een geopende Fooodie-pagina. Een wekker die op één apparaat is gestopt, is ook op de andere weg.
+- **Aankondiging (standaard uit):** onder Instellingen → Herinneringen kan een wekker die afgaat worden aangekondigd op speakers – elk met eigen volume, daarna terug zoals het was –, via een eigen script of als kritieke push die ook in stille modus klinkt.
+- **Nieuwe functies staan bij een nieuwe installatie uit:** recepten zoeken op het web, herinneringen en AI-afbeeldingen. Een bestaande installatie houdt wat ze had. Zonder ingestelde AI zijn de AI-knoppen verborgen.
+- **Stappen:** een stap die alleen naar de receptpagina verwijst („bekijk de video hierboven”) staat onder de stappen, niet als kookstap.
 - **Geen merknamen:** „Backin” wordt bakpoeder, „REWE Beste Wahl Butter” boter – in het recept, de stappen en op de boodschappenlijst.
 - **Kookmodus:** een „Tip:”-stap wordt een ⓘ om open te klappen bij de stap ervoor; groeten aan het eind schuiven onder de stappen.
 - **Herinneringen:** restjes, uit eten en je eigen activiteiten melden niet meer „staat nog niet op de boodschappenlijst”.
