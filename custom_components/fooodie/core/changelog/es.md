@@ -2,6 +2,57 @@
 
 [English](../CHANGELOG.md) · [Deutsch](de.md) · **Español** · [Français](fr.md) · [Italiano](it.md) · [Nederlands](nl.md)
 
+## 0.9.3.4 – una lista de la compra que respeta tus cambios, más avisos de alergias, ajustes más ordenados
+
+### Antes de actualizar
+- **⚠ Haz primero una copia de seguridad de la app.** La actualización reestructura la base de datos, y solo con esa copia puedes volver a la 0.9.3.3.
+- **⚠ Se necesita AppArmor 3.0 o posterior.** Home Assistant OS ya lo trae; en un Linux propio lo tienen Debian desde la 12 y Ubuntu desde la 22.04, y en sistemas más antiguos es posible que la app no arranque.
+
+### Lo más importante
+- **La lista de la compra trata tus cambios con más cuidado:** lo que marcas o renombras se conserva por regla general, incluso mientras se está escribiendo.
+- **Muchos más avisos de alergias.** Aun así, Fooodie puede pasar algo por alto: lee siempre tú mismo el envase.
+- **Los votos ya no se pierden sin que se note.**
+- **Los ajustes están ordenados.**
+- **Las imágenes IA muestran lo que de verdad lleva el plato.**
+
+### Compra
+- **Marcado significa en casa:** Fooodie recuerda lo duradero 60 días y lo fresco hasta el domingo, y no lo pone en la siguiente lista hasta que un plato lo haya gastado. Un toque en el recordatorio de compra abre «Falta comprar» con «Aún me queda» en cada ingrediente.
+- **Tus cambios se conservan:** lo que marcas o renombras mientras se escribe la lista por regla general no aparece otra vez, y tus propios añadidos a las entradas de Fooodie, como «Jengibre (bio)», se mantienen. Si falla la escritura, nunca queda menos en la lista que antes.
+- **«Se acabó»:** lo que tocas debajo de la vista previa ahora sí va a la lista.
+- **Nuevo, desactivado de inicio – «Productos frescos poco antes»:** carne, pescado, pan, ensalada y similares entran en la lista solo 1–4 días (a elegir) antes de cocinar o preparar.
+- **Nuevo, desactivado de inicio – «Día completo en casa»:** un botón indica que está todo para un día.
+- **Más preciso:** cada plato y cada parte del menú se elige por separado, y lo que se prepara en la propia receta, como «400 ml Marinade», no va a la lista en recetas en alemán e inglés. «2 pan» pasa a ser «2 panes».
+
+### Alergias
+- **Se reconoce más, en los seis idiomas:** tipos de pescado, pasta y queso, platos, productos preparados y condimentos (por ejemplo, salchichas y curry en polvo para el apio y la mostaza), así como ingredientes que solo aparecen en un paso. En caso de duda Fooodie avisa, y si tus alergias no se pueden leer, la IA no planifica nada.
+- **⚠ Aun así, Fooodie puede pasar por alto un alérgeno: lee siempre tú mismo el envase. No asumimos ninguna responsabilidad.**
+
+### Recetas e imágenes
+- **Estrellas en la receta:** puedes valorar directamente en la receta abierta y ves la media de todas las valoraciones.
+- **Imágenes IA:** la IA de imágenes recibe los ingredientes principales y el tipo de plato. En «🖼 Cambiar imagen» están «✨ Nueva imagen IA», también con un deseo, y «🗑 Eliminar imagen».
+- **Pegar texto:** un texto con nombre y títulos claros se lee sin ninguna IA. Si una IA falla, se pregunta a la siguiente configurada.
+- **Tras la actualización, Fooodie vuelve a consultar las páginas de las recetas (solo app):** en las recetas importadas sin subtítulos («Para la salsa») los añade poco a poco en segundo plano; cantidades, pasos e imágenes no se tocan. Con «↩ Ingredientes como antes» en el editor de recetas lo deshaces.
+- **⚠ Los subtítulos eliminados pueden volver una vez durante este proceso,** si los quitaste a mano en una versión anterior.
+- **⚠ Las páginas de recetas accesibles solo por IPv6** ya no se pueden importar.
+- **Página de recetas y búsqueda:** las recetas sin fuente o con un error de importación vuelven a aparecer. Los deseos sencillos funcionan en alemán e inglés («ohne Pilze», «without mushrooms»).
+
+### Planificar y cocinar
+- **Votos:** si un voto no se puede guardar al deslizar, el plato se queda y ves el motivo, en lugar de «Hecho – ¡gracias!».
+- **Preparar a tiempo:** en recetas en alemán e inglés, Fooodie reconoce los pasos que empiezan el día anterior o antes, como marinar. Con «Recordatorio para descongelar y preparar» activado, te avisa por la noche.
+- **Temporizadores:** el botón ⏱ está ahora en el modo cocina. Los altavoces que no responden se omiten y se nombran.
+- **Despensa:** «Cocinado» descuenta un plato una sola vez, y los paquetes que faltan se redondean hacia arriba.
+
+### Manejo
+- **Ajustes:** seis áreas, una línea por ajuste, lo poco usado tras «Más ajustes».
+- **Más rápido:** el último plan aparece al instante y el nuevo justo después. En el móvil la página ya no salta al principio al abrir un día.
+- **Accesibilidad:** los diálogos funcionan con teclado y lector de pantalla.
+
+### Técnica y seguridad
+- **Seguridad:** se han corregido los hallazgos de dos análisis de seguridad de diciembre de 2026. Una clave de IA guardada nunca se envía a otro proveedor o servidor.
+- **Impresión:** si la respuesta de la impresora se corta, la página no se envía dos veces. Sin una impresora configurada, solo un administrador puede hacer que se busque.
+- **Detener:** la app termina por sí misma cuando Home Assistant la detiene y, si puede, acaba un cambio en curso.
+- **Integración (HACS):** un arranque fallido se comunica enseguida y se repite. Los PDF se leen con pypdf 7.4.2, que cierra un fallo de seguridad.
+
 ## 0.9.3.3 – temporizadores que siguen y se anuncian, funciones nuevas desactivadas de inicio
 - **Temporizadores propios:** el botón ⏱ de la barra crea temporizadores propios – una vez, «cada 30 minutos, 4 veces» o «cada día a las 18:00, 3 días» – y a quién avisar por push (solo quien puede planificar; nunca una tableta quiosco). Los temporizadores de paso entienden ahora minutos y horas en inglés, francés, español, italiano y neerlandés, y «1 hora 30 minutos».
 - **Temporizadores de cocina:** un temporizador de paso suena ahora como un reloj de cocina, el borde de la pantalla parpadea en rojo y el móvil vibra hasta que tocas el temporizador. Con un intervalo («10–12 minutos») se usa el valor inferior.

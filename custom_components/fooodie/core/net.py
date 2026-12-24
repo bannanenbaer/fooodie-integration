@@ -181,7 +181,12 @@ def resolve(host):
             _cache[host] = (now, addresses)
     if not addresses or any(_ip_internal(a) for a in addresses):
         raise Internal(host)                       # not resolvable counts as internal (Chromium resolves e.g. *.localhost itself)
-    return addresses
+    # IPv4 only: in a home network with native IPv6 every device has a worldwide address of the home's prefix, which
+    # looks public (F11) – recipe pages are reached over IPv4; a name with IPv6 addresses only is not fetched
+    v4 = [a for a in addresses if ":" not in a]
+    if not v4:
+        raise Internal(host)
+    return v4
 
 
 def _host_internal(host):
@@ -371,4 +376,14 @@ def md_text(t, length=120):
     """Put foreign text (e.g. a recipe title from the web) safely into an HA notification (HA shows it as Markdown):
     no links, images, HTML or emphasis."""
     t = re.sub(r"[<>\[\]()!*_`#|\\~{}%]", " ", str(t or ""))     # {} %: HA renders it as a template
+    # bare URLs and e-mail addresses: GFM makes them links by itself (scan 2026-12-19 F21). An @ between two words
+    # only (“Pasta @ home” stays as it is); “www.” anywhere, not only after a word boundary: GFM links “1www.evil.example”
+    t = re.sub(r"(?i)www\.", "www ", re.sub(r"(?<=\S)@(?=\S)", " @ ", re.sub(r"://", " ", t)))
     return re.sub(r"\s+", " ", t).strip()[:length]
+
+
+def md_code(t, length=200):
+    """A web address shown as it is, to copy, but never as a link: an inline code span (Markdown makes nothing of its
+    content). Backticks, braces (HA templates) and line breaks are taken out."""
+    t = re.sub(r"\s+", " ", re.sub(r"[`{}]", " ", str(t or ""))).strip()[:length]
+    return "`%s`" % t if t else ""

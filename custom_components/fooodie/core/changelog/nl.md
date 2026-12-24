@@ -2,6 +2,57 @@
 
 [English](../CHANGELOG.md) · [Deutsch](de.md) · [Español](es.md) · [Français](fr.md) · [Italiano](it.md) · **Nederlands**
 
+## 0.9.3.4 – een boodschappenlijst die je wijzigingen respecteert, meer allergiewaarschuwingen, opgeruimde instellingen
+
+### Voor de update
+- **⚠ Maak eerst een back-up van de app.** De update bouwt de database om, en alleen met deze back-up kun je terug naar 0.9.3.3.
+- **⚠ AppArmor 3.0 of nieuwer is vereist.** Home Assistant OS heeft het al; op een eigen Linux hebben Debian vanaf 12 en Ubuntu vanaf 22.04 het, en op oudere systemen start de app mogelijk niet.
+
+### Het belangrijkste
+- **De boodschappenlijst gaat zorgvuldiger met je wijzigingen om:** wat je afvinkt of hernoemt blijft in de regel behouden, ook terwijl ze wordt geschreven.
+- **Veel meer allergiewaarschuwingen.** Fooodie kan toch iets missen: lees altijd zelf de verpakking.
+- **Stemmen gaan niet meer ongemerkt verloren.**
+- **De instellingen zijn opgeruimd.**
+- **AI-afbeeldingen laten zien wat er echt in het gerecht zit.**
+
+### Boodschappen
+- **Afgevinkt betekent in huis:** Fooodie onthoudt houdbare dingen 60 dagen en verse tot zondag, en laat ze van de volgende lijst weg tot een gerecht ze heeft opgemaakt. Een tik op de boodschappenherinnering opent „Nog te kopen” met „Heb ik nog” bij elk ingrediënt.
+- **Je wijzigingen blijven:** wat je afvinkt of hernoemt terwijl de lijst wordt geschreven, staat er in de regel niet nog een keer op, en eigen toevoegingen aan regels van Fooodie, zoals „Gember (bio)”, blijven. Mislukt het schrijven, dan staat er nooit minder op de lijst dan ervoor.
+- **„Op”:** wat je onder het voorbeeld aantikt, komt nu echt op de lijst.
+- **Nieuw, standaard uit – „Vers kort van tevoren”:** vlees, vis, brood, salade en dergelijke komen pas 1–4 dagen (naar keuze) voor het koken of voorbereiden op de lijst.
+- **Nieuw, standaard uit – „Hele dag in huis”:** één knop zegt dat alles voor een dag er is.
+- **Nauwkeuriger:** elk gerecht en elke gang kies je apart, en wat je zelf maakt, zoals „400 ml marinade”, blijft van de lijst. „2 brood” wordt „2 broden”.
+
+### Allergieën
+- **Er wordt meer herkend, in alle zes talen:** vis-, pasta- en kaassoorten, gerechten, kant-en-klare producten en kruiden (zoals worst en kerriepoeder voor selderij en mosterd), en ingrediënten die alleen in een stap staan. Bij twijfel waarschuwt Fooodie, en als je allergieën niet te lezen zijn, plant de AI niets.
+- **⚠ Fooodie kan toch een allergeen missen: lees altijd zelf de verpakking. Wij aanvaarden geen verantwoordelijkheid.**
+
+### Recepten en afbeeldingen
+- **Sterren in het recept:** je kunt direct in het geopende recept beoordelen en ziet het gemiddelde van alle beoordelingen.
+- **AI-afbeeldingen:** de beeld-AI krijgt de hoofdingrediënten en het soort gerecht. Onder „🖼 Afbeelding wijzigen” vind je „✨ Nieuwe AI-afbeelding”, ook met een wens, en „🗑 Afbeelding verwijderen”.
+- **Tekst plakken:** een tekst met een naam en duidelijke kopjes wordt helemaal zonder AI gelezen. Lukt het een AI niet, dan wordt de volgende ingestelde gevraagd.
+- **Na de update haalt Fooodie de receptpagina's nog één keer op (alleen app):** bij geïmporteerde recepten zonder tussenkopjes („Voor de saus”) vult het die langzaam op de achtergrond aan; hoeveelheden, stappen en afbeeldingen blijven zoals ze zijn. Met „↩ Ingrediënten als eerder” in de recepteditor maak je het ongedaan.
+- **⚠ Verwijderde tussenkopjes kunnen daarbij één keer terugkomen,** als je ze in een oudere versie met de hand had weggehaald.
+- **⚠ Receptpagina's die alleen via IPv6 bereikbaar zijn,** kunnen niet meer worden geïmporteerd.
+- **Receptenpagina en zoeken:** recepten zonder bron of met een importfout staan weer in de lijst. Eenvoudige wensen werken in het Duits en Engels („ohne Pilze”, „without mushrooms”).
+
+### Plannen en koken
+- **Stemmen:** kan een stem bij het vegen niet worden opgeslagen, dan blijft het gerecht staan en zie je de reden, in plaats van „Klaar – bedankt!”.
+- **Op tijd voorbereiden:** in Duitse en Engelse recepten herkent Fooodie stappen die de dag ervoor of eerder beginnen, zoals marineren. Staat „Herinnering voor ontdooien en voorbereiden” aan, dan krijg je 's avonds bericht.
+- **Wekkers:** de ⏱-knop zit nu in de kookmodus. Onbereikbare luidsprekers worden overgeslagen en genoemd.
+- **Voorraad:** „Gekookt” boekt een gerecht maar één keer af, en ontbrekende pakken worden naar boven afgerond.
+
+### Bediening
+- **Instellingen:** zes onderdelen, één regel per instelling, zeldzame dingen achter „Meer instellingen”.
+- **Sneller:** het laatste plan verschijnt meteen, het nieuwe vlak daarna. Op een telefoon springt de pagina bij het openen van een dag niet meer naar boven.
+- **Toegankelijkheid:** dialogen werken met toetsenbord en schermlezer.
+
+### Techniek en beveiliging
+- **Beveiliging:** de bevindingen van twee beveiligingsscans in december 2026 zijn opgelost. Een opgeslagen AI-sleutel gaat nooit mee naar een andere aanbieder of server.
+- **Afdrukken:** breekt het antwoord van de printer af, dan wordt de pagina niet dubbel verstuurd. Zonder ingestelde printer kan alleen een beheerder er een laten zoeken.
+- **Stoppen:** de app sluit zichzelf af als Home Assistant hem stopt, en maakt een lopende wijziging zo mogelijk nog af.
+- **Integratie (HACS):** een mislukte start wordt meteen gemeld en opnieuw geprobeerd. Pdf's worden gelezen met pypdf 7.4.2, dat een beveiligingslek dicht.
+
 ## 0.9.3.3 – kookwekkers die doorlopen en zich aankondigen, nieuwe functies standaard uit
 - **Eigen wekkers:** de ⏱-knop in de balk zet eigen wekkers – één keer, „elke 30 minuten, 4 keer” of „dagelijks om 18:00, 3 dagen” – en wie een push krijgt als hij afgaat (alleen wie mag plannen; een kiosktablet nooit). Stapwekkers begrijpen nu ook minuten en uren in het Engels, Frans, Spaans, Italiaans en Nederlands, en „1 uur 30 minuten”.
 - **Kookwekkers:** een stapwekker gaat nu af als een eierwekker, de schermrand knippert rood en de telefoon trilt tot je op de wekker tikt. Bij een bereik („10–12 minuten”) geldt de laagste waarde.

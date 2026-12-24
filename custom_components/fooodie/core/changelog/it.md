@@ -2,6 +2,57 @@
 
 [English](../CHANGELOG.md) · [Deutsch](de.md) · [Español](es.md) · [Français](fr.md) · **Italiano** · [Nederlands](nl.md)
 
+## 0.9.3.4 – una lista della spesa che rispetta le tue modifiche, più avvisi sulle allergie, impostazioni più ordinate
+
+### Prima dell'aggiornamento
+- **⚠ Fai prima un backup dell'app.** L'aggiornamento ristruttura il database, e solo con questo backup puoi tornare alla 0.9.3.3.
+- **⚠ È necessario AppArmor 3.0 o più recente.** Home Assistant OS lo include; su un tuo Linux lo hanno Debian dalla 12 e Ubuntu dalla 22.04, e su sistemi più vecchi l'app potrebbe non avviarsi.
+
+### Le cose più importanti
+- **La lista della spesa tratta le tue modifiche con più cura:** ciò che spunti o rinomini di regola si conserva, anche mentre viene scritta.
+- **Molti più avvisi sulle allergie.** Fooodie può comunque non accorgersi di qualcosa: leggi sempre tu stesso la confezione.
+- **I voti non vanno più persi senza che si noti.**
+- **Le impostazioni sono in ordine.**
+- **Le immagini IA mostrano ciò che c'è davvero nel piatto.**
+
+### Spesa
+- **Spuntato vuol dire in casa:** Fooodie ricorda per 60 giorni ciò che si conserva a lungo e fino a domenica i prodotti freschi, e li lascia fuori dalla lista successiva finché un piatto non li ha consumati. Un tocco sul promemoria della spesa apre «Ancora da comprare» con «Ce l'ho ancora» per ogni ingrediente.
+- **Le tue modifiche restano:** ciò che spunti o rinomini mentre la lista viene scritta di regola non compare una seconda volta, e le tue aggiunte alle voci di Fooodie, come «Zenzero (bio)», restano. Se la scrittura non riesce, sulla lista non c'è mai meno di prima.
+- **«Finito»:** ciò che tocchi sotto l'anteprima ora va davvero sulla lista.
+- **Nuovo, spento di default – «Prodotti freschi poco prima»:** carne, pesce, pane, insalata e simili vanno sulla lista solo 1–4 giorni (a scelta) prima di cucinare o preparare.
+- **Nuovo, spento di default – «Giornata completa in casa»:** un pulsante dice che per un giorno c'è tutto.
+- **Più precisa:** ogni piatto e ogni portata si sceglie da sé, e ciò che si prepara nella ricetta stessa, come «400 ml Marinade», resta fuori dalla lista nelle ricette in tedesco e in inglese. «2 pane» diventa «2 pani».
+
+### Allergie
+- **Si riconosce di più, in tutte e sei le lingue:** tipi di pesce, pasta e formaggio, piatti, prodotti pronti e condimenti (per esempio salsicce e curry in polvere per sedano e senape), e ingredienti nominati solo in un passaggio. Nel dubbio Fooodie avvisa, e se le tue allergie non si possono leggere, l'IA non pianifica nulla.
+- **⚠ Fooodie può comunque non riconoscere un allergene: leggi sempre tu stesso la confezione. Non ci assumiamo alcuna responsabilità.**
+
+### Ricette e immagini
+- **Stelle nella ricetta:** puoi valutare direttamente nella ricetta aperta e vedi la media di tutte le valutazioni.
+- **Immagini IA:** l'IA per le immagini riceve gli ingredienti principali e il tipo di piatto. In «🖼 Cambia immagine» ci sono «✨ Nuova immagine IA», anche con un desiderio, e «🗑 Elimina immagine».
+- **Incollare un testo:** un testo con un nome e titoli chiari viene letto senza alcuna IA. Se un'IA non ci riesce, si chiede alla successiva configurata.
+- **Dopo l'aggiornamento Fooodie consulta ancora una volta le pagine delle ricette (solo app):** nelle ricette importate senza sottotitoli («Per la salsa») li aggiunge lentamente in background; quantità, passaggi e immagini non cambiano. Con «↩ Ingredienti come prima» nell'editor della ricetta lo annulli.
+- **⚠ I sottotitoli eliminati possono così tornare una volta,** se li avevi tolti a mano in una versione precedente.
+- **⚠ Le pagine di ricette raggiungibili solo via IPv6** non si possono più importare.
+- **Pagina delle ricette e ricerca:** le ricette senza fonte o con un errore di importazione sono di nuovo elencate. I desideri semplici funzionano in tedesco e in inglese («ohne Pilze», «without mushrooms»).
+
+### Pianificare e cucinare
+- **Voti:** se un voto non si può salvare durante lo scorrimento, il piatto resta e vedi il motivo, invece di «Fatto – grazie!».
+- **Preparare in tempo:** nelle ricette in tedesco e in inglese Fooodie riconosce i passaggi che iniziano il giorno prima o ancora prima, come marinare. Con «Promemoria per scongelare e preparare» acceso, ti avvisa la sera.
+- **Timer:** il pulsante ⏱ ora è nella modalità cucina. Gli altoparlanti non raggiungibili vengono saltati e nominati.
+- **Dispensa:** «Cucinato» scala un piatto una sola volta, e le confezioni mancanti si arrotondano per eccesso.
+
+### Uso
+- **Impostazioni:** sei aree, una riga per impostazione, le voci rare dietro «Altre impostazioni».
+- **Più veloce:** l'ultimo piano appare subito, quello nuovo un attimo dopo. Sul telefono la pagina non torna più in cima quando apri un giorno.
+- **Accessibilità:** le finestre funzionano con tastiera e lettore di schermo.
+
+### Tecnica e sicurezza
+- **Sicurezza:** i problemi trovati da due analisi di sicurezza di dicembre 2026 sono corretti. Una chiave IA salvata non viene mai inviata a un altro fornitore o server.
+- **Stampa:** se la risposta della stampante si interrompe, la pagina non viene inviata due volte. Senza una stampante impostata, solo un amministratore può farla cercare.
+- **Arresto:** l'app termina da sola quando Home Assistant la ferma e, se può, completa una modifica in corso.
+- **Integrazione (HACS):** un avvio non riuscito viene segnalato subito e ritentato. I PDF vengono letti con pypdf 7.4.2, che chiude una falla di sicurezza.
+
 ## 0.9.3.3 – timer che continuano e si annunciano, nuove funzioni spente di default
 - **Timer propri:** il pulsante ⏱ nella barra imposta timer propri – una volta, «ogni 30 minuti, 4 volte» o «ogni giorno alle 18:00, 3 giorni» – e chi riceve un push quando suona (solo chi può pianificare; mai un tablet kiosk). I timer dei passi capiscono ora minuti e ore in inglese, francese, spagnolo, italiano e olandese, e «1 ora 30 minuti».
 - **Timer da cucina:** un timer di passo ora suona come un contaminuti, il bordo dello schermo pulsa di rosso e il telefono vibra finché non tocchi il timer. Per un intervallo («10–12 minuti») vale il valore più basso.

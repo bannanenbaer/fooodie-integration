@@ -152,7 +152,7 @@ PROMPT = (
 _BARE_ADDRESS = re.compile(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::\d+)?(?:[/?#]|$)")
 
 
-def _site(source):
+def site_of(source):
     """Which web site a recipe comes from. An address without its scheme (“evil.example/recipe”) is the same site
     as with it; any other text (“Grandma's cookbook”) is a group of its own; no source: the own recipes."""
     text = str(source or "").strip()
@@ -167,13 +167,25 @@ def _site(source):
     return host.removeprefix("www.") or "?" + text
 
 
+def _group(r):
+    """The AI request a recipe may share: its web site – if Fooodie loaded that page itself. Without an address only
+    the family's own recipes go together; pasted text, a photo or a PDF (whatever address it names) goes alone, and so
+    does a recipe whose source is only a label (“Grandma's cookbook”): a label is no web site (F20)."""
+    if r["origin"] == "pasted":
+        return "#%d" % r["id"]
+    site = site_of(r["source"])
+    if site.startswith("?"):              # a label, not an address
+        site = ""
+    return site or ("" if r["origin"] == "self" else "#%d" % r["id"])
+
+
 def batches(rids, size):
     """Recipes for one AI request together only if they come from the same web site (F32): the prompt says the recipes
     are data, but a model may still follow a title written as an order – then it only touches recipes of that site."""
     sites: dict[str, list[int]] = {}
     wanted = set(rids)
-    for r in (x for x in db.rows("SELECT id, source FROM recipes ORDER BY id") if x["id"] in wanted):
-        sites.setdefault(_site(r["source"]), []).append(r["id"])
+    for r in (x for x in db.rows("SELECT id, source, origin FROM recipes ORDER BY id") if x["id"] in wanted):
+        sites.setdefault(_group(r), []).append(r["id"])
     return [ids[i:i + size] for ids in sites.values() for i in range(0, len(ids), size)]
 
 
@@ -185,7 +197,7 @@ def ai_classify(rids):
             items.append({"id": rid, "title": ai.page_text(r["title"], 120), "minutes": r.get("minutes") or None,
                           "steps": len(r.get("steps") or []),
                           "ingredients": [z for z in (ai.page_text(z, 40) for z in (r["ingredients"] or [])[:12]) if z]})
-    answer, _x = ai.question_json(PROMPT % json.dumps(items, ensure_ascii=False))
+    answer, _x = ai.question_json(PROMPT % json.dumps(items, ensure_ascii=False), check=ai.has("recipes"))
     n = 0
     for e in (answer or {}).get("recipes") or []:
         try:
@@ -209,6 +221,8 @@ def trigger():
 def once(pause=5):
     """One round: estimate new recipes, then let the AI classify them bit by bit (stops after two AI failures)."""
     rules_catch_up()
+    if not ai.configured():               # no AI: the rules' estimate stays – no traceback in the log on every import
+        return
     pending = [r["id"] for r in db.rows("SELECT id FROM recipes WHERE classification='rule' ORDER BY id")]
     error = 0
     for batch in batches(pending, 8):

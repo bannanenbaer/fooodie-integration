@@ -16,7 +16,7 @@ Everything runs in threads of its own: a slow speaker never holds up the timers.
 import functools
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as Busy
 from collections.abc import Callable
 from typing import Any
 
@@ -29,8 +29,9 @@ from .i18n import _
 
 # announcements have workers of their own: a speaker that takes its time never holds up the timer checks
 _POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="fooodie-announce")
-# speakers wait while they speak: they have workers of their own, so pushes and scripts never queue behind them
-_SPEAKERS = ThreadPoolExecutor(max_workers=4, thread_name_prefix="fooodie-speakers")
+# speakers wait while they speak: each has a worker of its own, so pushes, scripts and other speakers never queue
+# behind one (two timers on one speaker queue there, not in a shared pool)
+_speaker_pools: dict[str, ThreadPoolExecutor] = {}
 STARTING_AT_MOST = 10         # seconds a speaker may take to start the announcement
 SPEAKING_AT_MOST = 30          # seconds to wait for a speaker to finish before its volume is set back
 _WAIT = 0.5
@@ -68,12 +69,12 @@ def engine():
     return None
 
 
-def _volume(entity):
-    z = ha.state(entity) or {}
+def _volume(z):
     v = (z.get("attributes") or {}).get("volume_level")
     return v if isinstance(v, (int, float)) else None
 
 
+_PLAYING = ("playing", "buffering")
 _speakers_lock = threading.Lock()
 _speaker_locks: dict[str, threading.Lock] = {}
 
@@ -83,42 +84,75 @@ def _lock(entity):
         return _speaker_locks.setdefault(entity, threading.Lock())
 
 
+def _speaker_pool(entity):
+    """The worker of one speaker (made the first time it is needed; a handful of speakers at most)."""
+    with _speakers_lock:
+        if entity not in _speaker_pools:
+            _speaker_pools[entity] = ThreadPoolExecutor(max_workers=1, thread_name_prefix="fooodie-speaker")
+        return _speaker_pools[entity]
+
+
+def reachable(entity):
+    """A speaker Home Assistant can play on right now – the media player of a phone or tablet only exists while its
+    Home Assistant app is open (otherwise Home Assistant skips it without a word)."""
+    z = ha.state(entity)
+    return bool(z) and z.get("state") != "unavailable"
+
+
 def speak(entity, volume, message, tts=None, sleep=time.sleep, clock=time.monotonic):
     """One speaker: remember its volume, set ours, speak, wait until it is done, set the old volume back.
     Two timers at once on one speaker queue up: the second one would otherwise remember the raised volume."""
     with _lock(entity):
         tts = tts or engine()                            # asked here, in this thread: never holds up the timers
-        if not tts:
-            return
-        before = _volume(entity)
+        if not tts or not reachable(entity):            # nothing to speak with, or the speaker is away: left alone
+            return False                                 # (“Try” reports it as not announced)
+        was = ha.state(entity) or {}
+        before = _volume(was)
+        # music playing already: the announcement has started only once something else plays (most speakers then
+        # resume the music – the announcement is over when that is back)
+        music = (was.get("attributes") or {}).get("media_content_id") if was.get("state") in _PLAYING else None
         if before is not None:                           # a speaker that is off has no volume: it keeps its own
             with runtime.keep_going():                   # one without volume control still speaks
                 ha.call_service("media_player", "volume_set", {"entity_id": entity, "volume_level": volume})
         try:
             ha.call_service("tts", "speak", {"entity_id": tts, "media_player_entity_id": entity, "message": message})
             def playing():
-                return (ha.state(entity) or {}).get("state") in ("playing", "buffering")
+                z = ha.state(entity) or {}
+                content = (z.get("attributes") or {}).get("media_content_id")   # optional: only a new one counts as a start
+                return z.get("state") in _PLAYING and (music is None or (content is not None and content != music))
             start = clock() + STARTING_AT_MOST           # a speaker may take a while to start: the volume waits for it
-            while clock() < start and not playing():
+            started = False
+            while clock() < start:
+                if playing():
+                    started = True
+                    break
                 sleep(_WAIT)
+            if not started:
+                # no new content seen: a speaker that speaks over the music without saying so (an overlay) – waited for
+                # while it plays, as for any speaker (louder music for a moment rather than an announcement cut short)
+                music = None
             end = clock() + SPEAKING_AT_MOST
             while clock() < end and playing():
                 sleep(_WAIT)
         finally:
             if before is not None:
                 ha.call_service("media_player", "volume_set", {"entity_id": entity, "volume_level": before})
+    return True
 
 
 def push(name, volume, message, timer):
     """Critical push to the phones of one person (setting “notify”): sounds even in silent mode."""
     from . import api
+    reached = False
     for service in api.phones().get(name, []):
-        with runtime.keep_going():                       # one phone away: the person's other phones still ring
+        with runtime.keep_going() as outcome:            # one phone away: the person's other phones still ring
             ha.call_service("notify", service, {
                 "title": _("⏰ Kitchen timer"), "message": api.notify_text(message),
                 "data": {"tag": "fooodie-timer-%s" % timer.get("id"), "group": "fooodie",
                          "push": {"sound": {"name": "default", "critical": 1, "volume": volume}, "interruption-level": "critical"},
                          "ttl": 0, "priority": "high", "channel": "alarm_stream"}})
+        reached = reached or outcome.error is None
+    return reached                                       # no phone took it: “Try” reports it as not announced
 
 
 def jobs(timer):
@@ -146,15 +180,45 @@ def jobs(timer):
     return todo
 
 
-def rung(timer, start=None):
-    """timers.check calls this for each timer that rang: every announcement in a thread of its own."""
-    pools = {True: _SPEAKERS.submit, False: _POOL.submit}
-    done = []
+TRY_WAIT = 12                 # seconds “Try” waits for the announcements before it reports
+
+
+def rung(timer, start=None, skipped=None, failed=None, wait=TRY_WAIT):
+    """timers.check calls this for each timer that rang: every announcement in a thread of its own. With `skipped`
+    given (“Try”), a speaker Home Assistant cannot reach right now gets no job and is named there – the decision reported.
+    Without it, speak() leaves such a speaker alone in its own thread: the timer loop never waits for Home Assistant.
+    With `failed` given (“Try”), each announcement is waited for up to `wait` seconds in all: one that failed (an error,
+    no text-to-speech engine, no phone took the push) is named there and not counted as announced; a speaker still busy
+    (speaking) counts as announced, a script or push not done in time does not."""
+    def pool(name):
+        return _speaker_pool(name).submit if name.startswith("media_player.") else _POOL.submit
+    done, running = [], []
     for name, job in jobs(timer):
-        def run(job=job):
+        # only “Try” (skipped given) asks Home Assistant here; a timer that rings leaves it to speak() in its own thread
+        if skipped is not None and name.startswith("media_player.") and not reachable(name):
+            skipped.append(name)
+            continue
+        result: dict[str, bool] = {}
+        def run(job=job, result=result):
             i18n.apply(None)                            # the background language (a reused worker may hold another)
-            with runtime.keep_going():                  # one speaker that fails does not stop the others
-                job()
-        (start or pools[name.startswith("media_player.")])(run)
+            with runtime.keep_going() as outcome:       # one speaker that fails does not stop the others
+                result["ok"] = job() is not False
+            if outcome.error is not None:
+                result["ok"] = False
+        running.append((name, (start or pool(name))(run), result))
         done.append(name)
-    return done
+    if failed is None:
+        return done
+    end = time.monotonic() + wait
+    for name, future, result in running:
+        if future is not None:
+            try:
+                future.result(timeout=max(0.0, end - time.monotonic()))
+            except Busy:
+                if name.startswith("media_player."):     # a speaker still speaking: it started
+                    continue
+                failed.append(name)                      # a script or push not done in time: not known to have arrived
+                continue
+        if result.get("ok") is False:
+            failed.append(name)
+    return [n for n in done if n not in failed]

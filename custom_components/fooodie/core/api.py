@@ -10,9 +10,11 @@ Assistant) both check who is asking in their own way, describe that person as a 
 else – routing, access rules, the import queue, the background jobs – exists only once, here.
 """
 import base64
+import contextlib
 import datetime as dt
 import glob
 import http.client
+import io
 import json
 import os
 import queue
@@ -30,6 +32,7 @@ from typing import Any, TypedDict
 from . import activities
 from . import ai
 from . import assist
+from . import bought
 from . import brands
 from . import classify
 from . import db as db
@@ -46,9 +49,11 @@ from . import news
 from . import pantry
 import pathlib
 from . import plan
+from . import prep
 from . import printer
 from . import preferences
 from . import recipe_import
+from . import recipe_text
 from . import recipe_print
 from . import recipe_translate
 from . import reminders
@@ -63,13 +68,16 @@ from .i18n import _
 
 POLL_PATH = "/essen-abstimmen/abstimmen"   # hidden dashboard with the large meal card: tapping a notification stays inside the HA app
 # (a link to the “Fooodie” sidebar opens the iPhone app in the browser – tested 18.11.2026)
+DAYS_CHOICE_MAX = 400    # dishes and courses chosen for one shopping list (7 days × a few each – far above)
+REMEMBER_MAX = 4000        # characters of one remembered setting (JSON); the card keeps its servings below it
 REMEMBERABLE = ("language", "sorting", "view", "cook_images", "cook_landscape", "servings", "days", "filter_recipes",
                 "welcome", "news_seen", "design", "sett_advanced")   # what /remember may store per person
 # Without a confirmed person only what HA allows every user anyway: fill/sort the shopping list, barcode scan (automations)
-_FILL_LOCK = threading.Lock()
+_FILL_LOCK = shopping.FILL_LOCK          # shared with the job that adds the fresh things later
 _FILL_LAST: list[Any] = [0, None, None]           # time, request, answer of the last shopping list fill
 FILL_REPEAT = 10
 COMMENTS_MAX = 200     # notes per recipe
+RATING_AHEAD = 14      # a rating for a planned day ahead (cooked early) – not for any day in years (F15)
 FILL_WAIT = 5
 
 SYSTEM = {"/shopping/fill", "/shopping/barcode", "/assist"}
@@ -206,25 +214,28 @@ def shopping_fill(only_sort=False, days=None, start=None, classify=None, days_ch
     days = 0 if only_sort else int(days or runtime.get("FOOODIE_DAYS", "7"))
     entity = _items()
     compute = shopping.new_compute if new and not only_sort else shopping.compute
-    new = ha.shopping_list_new(entity, lambda pending: compute(pending, start=start, days=days, classify=classify, days_choice=days_choice))
+    rel = shopping.Release()              # fresh things held back for a meal near now: their rows go once they are on it
+    with shopping.deferred():             # taken over only once the whole list is written (Codex 3)
+        new = ha.shopping_list_new(entity, lambda pending: (lambda r: rel.take(r, r.get("release", [])))(
+            compute(pending, start=start, days=days, classify=classify, days_choice=days_choice)), written=rel.written, fill=not only_sort)
+        rel.finish()
     return {"ok": True, "entries": len(new["items"]), "days": new["days"], "left_out": new["left_out"]}
 
 
 _previews: dict[str, dict[str, Any]] = {}       # job -> {progress, step, done, result, error} (in memory only, the last 20)
+_previews_lock = threading.Lock()
 
 
 def preview_start(start, days, days_choice):
-    if sum(1 for x in _previews.values() if not x["done"]) >= 3:
-        raise plan.Error(_('Calculations are already running – please wait a moment.'))
     jid = secrets.token_hex(6)
-    j = _previews[jid] = {"progress": 2, "step": _('Starting …'), "done": False, "result": None, "error": None}
-    for old in list(_previews)[:-20]:
-        _previews.pop(old, None)
+    with _previews_lock:              # counted and entered as one: starts at the same moment do not pass the limit together
+        if sum(1 for x in _previews.values() if not x["done"]) >= 3:
+            raise plan.Error(_('Calculations are already running – please wait a moment.'))
+        j = _previews[jid] = {"progress": 2, "step": _('Starting …'), "done": False, "result": None, "error": None}
+        for old in list(_previews)[:-20]:
+            _previews.pop(old, None)
 
-    language = i18n.language()
-
-    def go():
-        i18n.apply(language)        # threads do not inherit the language of the request
+    def go():                       # in the language of the request (spawn_or)
         error = _('Calculation failed')
         with runtime.keep_going() as outcome:
             try:
@@ -240,7 +251,8 @@ def preview_start(start, days, days_choice):
         if error:
             j.update(error=error, progress=100, step=_('Error'))
         j["done"] = True
-    runtime.spawn(go)
+    never = {"error": _("Too many requests at once – please try again in a moment."), "step": _('Error')}
+    runtime.spawn_or(lambda: j.update(never, progress=100, done=True), go)      # no worker: not “running” for ever
     return jid
 
 
@@ -255,6 +267,39 @@ def shopping_tick_off(ingredient, name=None):
     return ticked
 
 
+@contextlib.contextmanager
+def _plan_lock(only_read=False):
+    """For moving, emptying or deleting dishes and courses: not while the shopping list is written (its notes of the days would land
+    under the old day) – waits a little, then says so. Notes of a written list that could not be stored so far are stored
+    first; only_read (the list on paper, in a cart) does without."""
+    with _list_lock(error=lambda _text: plan.Unavailable(_("The shopping list is being written right now – please try "
+                                                          "again in a moment."))):
+        if not only_read:
+            shopping.catch_up()
+        yield
+
+
+def _notes_stored():
+    """Before a list is computed for someone: not while one is written (its days would be offered once more, and their
+    ingredients added twice), and with what a written one could not store so far (shopping.catch_up)."""
+    with _plan_lock():
+        pass
+
+
+@contextlib.contextmanager
+def _list_lock(error=plan.Unavailable, wait=True):
+    """One change of the Home Assistant list at a time – the fill route, the fresh-things job (shopping.fresh_send) and
+    the smaller writers below share _FILL_LOCK, so two never read the same open entries and add them twice (adding,
+    renaming or ticking off one entry rewrites nothing and goes without). A request waits a little (FILL_WAIT, it holds
+    a shared thread), busy longer: error; wait=False (background work): until the list is free."""
+    if not _FILL_LOCK.acquire(timeout=FILL_WAIT if wait else -1):
+        raise error(_("Too many requests at once – please try again in a moment."))
+    try:
+        yield
+    finally:
+        _FILL_LOCK.release()
+
+
 def min_check():
     """If something falls below its minimum stock, it goes on the shopping list (only when switched on)."""
     if not pantry.low():
@@ -262,9 +307,12 @@ def min_check():
     filled = False
     with runtime.keep_going():          # HA not reachable
         try:
-            shopping_fill(only_sort=True)
+            with _list_lock():
+                shopping_fill(only_sort=True)
             filled = True
         except plan.Error:              # not switched on
+            pass
+        except plan.Unavailable:        # the list busy for longer: the next fill adds what is below its minimum
             pass
     return filled
 
@@ -305,8 +353,16 @@ def barcode_scan(code, source=""):
     return info
 
 
+# one sort waiting for the list at a time (the integration's pool has 3 workers): it reads the list once it gets it,
+# so a scan meanwhile is sorted along
+_RESORT_QUEUED = threading.Lock()
+
+
 def _resort():
-    with runtime.keep_going():          # otherwise the “resort” automation sorts after a minute
+    if not _RESORT_QUEUED.acquire(blocking=False):
+        return
+    with runtime.keep_going(), _list_lock(wait=False):    # otherwise the “resort” automation sorts after a minute
+        _RESORT_QUEUED.release()                          # from here on a new scan queues the next sort
         shopping_fill(only_sort=True)
 
 
@@ -315,14 +371,22 @@ def barcode_name(ean, name):
         t = scanner.set_name(ean, name)
     except ValueError as e:
         raise plan.Error(str(e)) from e
+    busy = None
     if ha.available():
         with runtime.keep_going():          # the name is remembered anyway
             entity = _items()
             if t["old"] in open_shopping_list() and entity == ha.EINKAUFSLISTE:
                 ha.shopping_rename(entity, t["old"], t["new"])
             elif t["old"] in open_shopping_list():
-                ha.shopping_list_new(entity, lambda pending: {"items": scanner.new_list([o for o in pending if o != t["old"]], t["new"])["items"]
-                                                            or [o for o in pending if o != t["old"]]})
+                try:
+                    with _list_lock():
+                        ha.shopping_list_new(entity, lambda pending: {
+                            "items": scanner.new_list([o for o in pending if o != t["old"]], t["new"])["items"]
+                            or [o for o in pending if o != t["old"]]})
+                except plan.Unavailable as e:
+                    busy = e
+    if busy:
+        raise busy                          # the name is kept – the list entry not renamed yet: “try again in a moment”
     return {"ok": True, "text": t["new"], "unknown": scanner.unknown()}
 
 
@@ -506,11 +570,23 @@ def import_trigger(url, who, auto=False, text=None, files=None):
 _batch: dict[str, dict[str, Any]] = {}      # batch_id -> {"jobs": [...], "already": [...], "error": [...]}
 
 
+# links per batch: more blocked the import queue for everyone for days (scan 2026-12-19 F32). A limit per request: a
+# household member who sends list after list does so on purpose; this stops the one runaway list
+BATCH_MAX = 100
+BATCH_ERRORS = 20                        # entries that are no link, listed one by one (the rest as a count)
+
+
 def batch_import(urls, who, report=True, review=False):
     plan.check_who(who)
     urls = [u.strip() for u in (urls if isinstance(urls, list) else str(urls or "").split()) if str(u).strip()]
+    urls = list(dict.fromkeys(urls))          # the same link only once (scan 2026-12-19 F32)
     if not urls:
         raise plan.Error(_("No links given."))
+    # links count, other words only from ten times as many on: a text with a few links and many words still imports
+    if sum(1 for u in urls if re.match(r"^https?://", u)) > BATCH_MAX:
+        raise plan.Error(_('At most %d entries per list.') % BATCH_MAX)
+    if len(urls) > 10 * BATCH_MAX:
+        raise plan.Error(_('At most %d entries per list.') % (10 * BATCH_MAX))
     s = {"jobs": [], "already": [], "error": [], "report": report}
     for u in urls:
         if not re.match(r"^https?://", u):
@@ -521,11 +597,14 @@ def batch_import(urls, who, report=True, review=False):
             s["already"].append(old["title"])
             continue
         s["jobs"].append(import_trigger(u, who, auto=not review))
-    sid = "%d" % (time.time() * 1000)
+    s["error_count"] = len(s["error"])      # all of them: the list below may be shortened
+    if len(s["error"]) > BATCH_ERRORS:       # a pasted text of many words: a short list, not one line per word
+        s["error"][BATCH_ERRORS:] = ["… (+%d)" % (len(s["error"]) - BATCH_ERRORS)]
+    sid = secrets.token_hex(6)        # not the time: two batches in the same millisecond would share it
     _batch[sid] = s
-    if not s["jobs"]:
-        _batch_report(sid)
-    return {"batch": sid, "imports": len(s["jobs"]), "jobs": list(s["jobs"]), "already_there": s["already"], "error": s["error"]}
+    _batch_finished(sid)              # a job may have ended before the batch was known (Codex 24) – or there is none
+    return {"batch": sid, "imports": len(s["jobs"]), "jobs": list(s["jobs"]), "already_there": s["already"], "error": s["error"],
+            "error_count": s["error_count"]}
 
 
 def _batch_report(sid):
@@ -533,13 +612,16 @@ def _batch_report(sid):
     if not s or not s.get("report", True) or not ha.available():
         return
     ok, error = [], [net.md_text(f, 300) for f in s["error"]]
+    failed = s.get("error_count", len(error))
     for jid in s["jobs"]:
         j = db.one("SELECT * FROM imports WHERE id=?", jid)
         if j and j["status"] == "done" and j["recipe_id"]:
             r = db.one("SELECT title FROM recipes WHERE id=?", j["recipe_id"])
             ok.append(net.md_text(r["title"] if r else j["url"]))
         elif j:
-            error.append("%s – %s" % (net.md_text(j["url"], 200), net.md_text(j["error"] or _('Error'), 160)))
+            # the address as it is (to copy), but as code: never a link (scan 2026-12-19 F21)
+            error.append("%s – %s" % (net.md_code(j["url"], 200), net.md_text(j["error"] or _('Error'), 160)))
+            failed += 1
     lines = ["- %s" % n for n in ok]
     if s["already"]:
         lines += ["", _('**Already there (skipped):**')] + ["- %s" % net.md_text(n, 200) for n in s["already"]]
@@ -548,7 +630,7 @@ def _batch_report(sid):
     with runtime.keep_going():
         ha.call_service("persistent_notification", "create", {
             "notification_id": "fooodie_import",
-            "title": _('Fooodie: %d recipes imported%s') % (len(ok), (_(', %d errors') % len(error)) if error else ""),
+            "title": _('Fooodie: %d recipes imported%s') % (len(ok), (_(', %d errors') % failed) if failed else ""),
             "message": "\n".join(lines) or _("Nothing new.")})
 
 
@@ -562,9 +644,15 @@ def search_report(title, text):
 def _batch_check(jid):
     for sid, s in list(_batch.items()):
         if jid in s["jobs"]:
-            done = all((db.one("SELECT status FROM imports WHERE id=?", j) or {}).get("status") in ("done", "error") for j in s["jobs"])
-            if done:
-                _batch_report(sid)
+            _batch_finished(sid)
+
+
+def _batch_finished(sid):
+    """All jobs of the batch ended: report it – once (_batch_report takes the batch out; two at once: one gets it)."""
+    s = _batch.get(sid)
+    if s is not None and all((db.one("SELECT status FROM imports WHERE id=?", j) or {}).get("status") in ("done", "error")
+                             for j in s["jobs"]):
+        _batch_report(sid)
 
 
 def _phones():
@@ -602,8 +690,10 @@ def message(names, title, text, target="vote"):
     for name in names:
         for call_service in phones.get(name, []):
             with runtime.keep_going():
+                # the shopping reminder opens what is still missing (“I still have it”), the others the voting cards
+                path = POLL_PATH + "?fooodie=missing" if target == "shopping" else POLL_PATH
                 ha.call_service("notify", call_service, {"title": title, "message": text,
-                                             "data": {"url": POLL_PATH, "clickAction": POLL_PATH, "group": "fooodie",
+                                             "data": {"url": path, "clickAction": path, "group": "fooodie",
                                                       "tag": "fooodie-" + target}})
                 reached.append(name)
     return sorted(set(reached))
@@ -635,11 +725,18 @@ def _ha_language():
     return _ha_language_cache["value"]
 
 
+def ha_language_forget():
+    """Ask Home Assistant again next time (the integration was loaded again)."""
+    _ha_language_cache["ts"] = 0
+
+
 def _printer_error(e):
     """printer.Error -> a message people understand (German/English …), the technical detail in brackets."""
     text = {"off": _("The printer does not answer – is it switched on and in the home network?"),
             "format": _("The printer takes no format Fooodie can send (PDF, PWG raster or AirPrint)."),
             "refused": _("The printer refused the print job."),
+            "unclear": _("The printer's answer broke off – the page may be printing. Please look at the printer before "
+                         "printing again."),
             "address": _("The printer address is not valid or not in the home network.")}.get(getattr(e, "kind", ""))
     return plan.Error((text + " (%s)" % e) if text else _("Printing failed: %s") % e)
 
@@ -690,19 +787,24 @@ def _rendered(make):
         _RENDER.release()
 
 
-def _printer_for(d):
+def _printer_for(d, admin=False):
     """Which printer prints (recipe and shopping list alike) -> (address, None) or (None, answer for the card).
-    The printer of the settings; none set: search the home network – exactly one found: take it and keep it;
-    several: the card shows them (d["printer"] = the picked one, kept); none: a hint with the way to the settings."""
+    The printer of the settings; none set: an administrator's print searches the home network – exactly one found:
+    take it and keep it; several: the card shows them (d["printer"] = the picked one, kept); none: a hint with the way
+    to the settings. Someone who may only plan neither searches the home network nor changes the setting (F12)."""
     picked = str(d.get("printer") or "").strip()
-    if picked:
+    saved = (runtime.get("FOOODIE_PRINTER") or "").strip()
+    if picked and admin:
         if picked not in [x["address"] for x in _FOUND["printers"]]:
             raise plan.Error(_("Please search for printers again."))
         settings.apply({"printer": picked})
         return picked, None
-    saved = (runtime.get("FOOODIE_PRINTER") or "").strip()
     if saved:
         return saved, None
+    if not admin:
+        return None, {"failed": True, "no_printer": True,
+                      "error": _("No printer set yet – a Home Assistant administrator chooses one under ⚙ Settings → Shopping → "
+                                 "More settings.")}
     found = _find_printers()
     if len(found) == 1:
         settings.apply({"printer": found[0]["address"]})
@@ -751,7 +853,7 @@ def open_shopping_entries():
         r = ha.call_service("todo", "get_items", {"entity_id": entity, "status": "needs_action"}, answer=True)
         found = (r.get("service_response") or {}).get(entity) if isinstance(r, dict) else None
         lines = found.get("items") if isinstance(found, dict) else None
-        lines = [str(e.get("summary") or "") for e in lines if isinstance(e, dict)] if isinstance(lines, list) else None
+        lines = ha.counted(entity, lines) if isinstance(lines, list) else None
     if lines is None:
         # no list in the answer is not an empty list: the sent marks must not be forgotten (they would be sent again)
         raise ValueError("shopping list: no items in the answer")
@@ -772,7 +874,21 @@ def open_shopping_list():
     if entity == ha.EINKAUFSLISTE:
         return [ha.external_label(item) for item in ha.external_items() if ha.external_label(item)]
     r = ha.call_service("todo", "get_items", {"entity_id": entity, "status": "needs_action"}, answer=True)
-    return [e["summary"] for e in (r.get("service_response") or {}).get(entity, {}).get("items", [])]
+    return ha.counted(entity, (r.get("service_response") or {}).get(entity, {}).get("items", []))
+
+
+def ticked_shopping_list():
+    """Texts ticked off on the HA to-do list (it keeps them until it is cleared). The Einkaufsliste integration and no
+    list: none – nothing is learned from them."""
+    entity = _items()
+    if not entity or entity == ha.EINKAUFSLISTE or not ha.available():
+        return []
+    r = ha.call_service("todo", "get_items", {"entity_id": entity, "status": "completed"}, answer=True)
+    found = (r.get("service_response") or {}).get(entity) if isinstance(r, dict) else None
+    if not isinstance(found, dict) or not isinstance(found.get("items"), list):
+        # no list in the answer is not an empty list: the watch keeps what it knew (else every old tick would be new)
+        raise ValueError("shopping list: no ticked items in the answer")
+    return [str(e.get("summary") or "") for e in found["items"] if isinstance(e, dict)]
 
 
 def poll_send(who, start, days, test=False):
@@ -853,15 +969,24 @@ def _small_step_images_new():
             for pf in glob.glob(os.path.join(d, "*_s*.jpg")):
                 m = re.match(r"^(\d+)_s\d+\.jpg$", os.path.basename(pf))
                 if m and int(m.group(1)) not in new:
-                    with Image.open(pf) as in_:
+                    raw = _picture(pf)             # never through a link planted on the share
+                    if raw is None:
+                        continue
+                    with Image.open(io.BytesIO(raw)) as in_:
                         if in_.size[0] < 400:
                             new.add(int(m.group(1)))
         for rid in new:
             db.run("UPDATE recipes SET step_images=NULL WHERE id=?", rid)
         if new:
             print(_('Step pictures are fetched again in a larger size for %d recipes') % len(new), flush=True)
-        os.makedirs(recipe_import.IMAGES, exist_ok=True)
-        pathlib.Path(brand).write_text("1")
+        # the local folder may be set to one on the share, too: made and opened without following a link (Copilot on #204)
+        recipe_import.make_folder(recipe_import.IMAGES)
+        folder = recipe_import.target_folder(recipe_import.IMAGES)
+        try:
+            recipe_import.write_safely(brand, b"1", folder=folder)
+        finally:
+            if folder is not None:
+                os.close(folder)
 
 
 def _imports_busy():
@@ -889,8 +1014,10 @@ def step_images_once(wait=True):
             images = recipe_import.step_images_by_page(r["source"], steps)
         except RuntimeError as e:       # page gone/blocked: remember as done
             print(_('Step pictures for recipe %d not fetched: %s') % (r["id"], str(e)[:120]), flush=True)
-    items = recipe_import.step_images_save(r["id"], images) if any(images) else []
-    db.run("UPDATE recipes SET step_images=? WHERE id=?", json.dumps(items), r["id"])
+    with recipe_import.PICTURES:            # deleted or merged while the page loaded: no files for nobody
+        still = db.one("SELECT 1 FROM recipes WHERE id=?", r["id"])
+        items = recipe_import.step_images_save(r["id"], images) if still and any(images) else []
+        db.run("UPDATE recipes SET step_images=? WHERE id=?", json.dumps(items), r["id"])
     if any(items):
         print(_('Step pictures for recipe %d: %d') % (r["id"], sum(1 for x in items if x)), flush=True)
     return 5
@@ -911,44 +1038,111 @@ def step_images_catch_up():
             time.sleep(300)
 
 
+HEADINGS_SITE_GAP = 60             # seconds between two pages of the same web site
+HEADINGS_TRIES = 3                 # a page that cannot be reached: once a day at most, then never again
+_DAY = 24 * 3600
+
+
+def _headings_only_upper(ingr):
+    header = [re.sub(r"[^A-Za-zÄÖÜäöüß]", "", z.lstrip("# ")) for z in ingr if ingredients.is_heading(z)]
+    return bool(header) and all(k.isupper() for k in header)
+
+
+def _headings_next(seen):
+    """The next recipe whose headings are still to be fetched and whose web site may be asked again -> (row, seconds to
+    wait if there is none right now). seen: {site: last asked}. A page that was away is not asked again for a day, a restart
+    included (groups_tried)."""
+    now, today, wait = time.monotonic(), time.time(), 3600.0
+    rows = db.rows("""SELECT id, source, ingredients, groups_checked, groups_tried FROM recipes
+                      WHERE (groups_checked IS NULL OR groups_checked<=1) AND status='ok' AND source LIKE 'http%' ORDER BY id""")
+    # by page: several recipes can come from one, and one it was given up for speaks for all
+    given_up = {r["source"] for r in rows if (r["groups_checked"] or 0) <= -HEADINGS_TRIES}
+    rows = [r for r in rows if r["source"] not in given_up]
+    tried: dict[str, float] = {}
+    for r in rows:
+        tried[r["source"]] = max(tried.get(r["source"], 0), r["groups_tried"] or 0)
+    for r in rows:
+        site = classify.site_of(r["source"])
+        away = max(0, min(_DAY, tried[r["source"]] + _DAY - today))
+        due = max(now + away, seen.get(site, now - HEADINGS_SITE_GAP) + HEADINGS_SITE_GAP)
+        if due <= now:
+            return dict(r, site=site), 0
+        wait = min(wait, due - now)
+    return None, max(1, wait)
+
+
 def groups_catch_up():
-    """In the background, once per recipe: fetch the subheadings of the ingredients (“For the rösti”) from the source.
-    Imports come first; only changed if the ingredients clearly match the page. Needs the import browser (app only).
-    groups_checked: NULL = open, 1 = fetched with 1.17.0, 2 = fetched (spelling as in the page text, not CSS uppercase)."""
-    # 1.17.0 took over headings in CSS uppercase (“HEFETEIG”): fetch these once more
+    """In the background, once per recipe: fetch the subheadings of the ingredients (“For the rösti”) from the source. No AI.
+    Only headings are added: every line of the recipe stays as it is stored (groups_insert(same=True) – a line somebody
+    changed, added or moved by hand: nothing is added at all), title, steps, amounts and pictures are never written. The
+    list as it was stays in ingredients_before (headings_undo). Slowly: one page at a time, a pause per web site.
+    Imports come first. Needs the import browser (app only).
+    groups_checked: NULL = open, 1 = fetched with 1.17.0, 2 = fetched (spelling as in the page text, not CSS uppercase),
+    3 = fetched with list lines behind a box (“▢ 250 ml Rotwein”, WP Recipe Maker) read too, or changed by hand,
+    -1, -2, -3 = the page was asked for so many times without an answer (noted before each try, so a restart in the middle
+    counts; at -3 it is left alone)."""
+    # 1.17.0 took over headings in CSS uppercase (“HEFETEIG”): they stay at 1 and are fetched once more – replaced only by
+    # what the page gives, never just removed
     for r in db.rows("SELECT id, ingredients FROM recipes WHERE groups_checked=1"):
         ingr = json.loads(r["ingredients"] or "[]")
-        header = [re.sub(r"[^A-Za-zÄÖÜäöüß]", "", z.lstrip("# ")) for z in ingr if ingredients.is_heading(z)]
-        if header and all(k.isupper() for k in header):
-            db.run("UPDATE recipes SET ingredients=?, groups_checked=NULL WHERE id=? AND ingredients=?",
-                  json.dumps([z for z in ingr if not ingredients.is_heading(z)], ensure_ascii=False), r["id"], r["ingredients"])
+        if any(ingredients.is_heading(z) for z in ingr) and not _headings_only_upper(ingr):
+            db.run("UPDATE recipes SET groups_checked=3 WHERE id=?", r["id"])
+    # lines behind a box were not read before 0.9.3.4: a recipe left without headings is fetched once more
+    db.run("""UPDATE recipes SET groups_checked=NULL WHERE groups_checked IN (1, 2) AND ingredients NOT LIKE ?""",
+           '%"' + ingredients.ABOUT + '%')
+    seen: dict[str, float] = {}
     time.sleep(120)
     while True:
         done = False
         with runtime.keep_going():
-            r = db.one("""SELECT id, source, ingredients FROM recipes WHERE groups_checked IS NULL AND status='ok'
-                           AND source LIKE 'http%' ORDER BY id""")
+            r, wait = _headings_next(seen)
             if not r:
-                time.sleep(3600)
+                time.sleep(wait)
                 continue
             ingr = json.loads(r["ingredients"] or "[]")
-            if any(g in r["source"] for g in LOCKED) or len(ingr) < 4 or any(ingredients.is_heading(z) for z in ingr):
-                db.run("UPDATE recipes SET groups_checked=2 WHERE id=?", r["id"])
+            again = r["groups_checked"] in (1, -1, -2) and _headings_only_upper(ingr)          # (-1, -2: its page was away since)
+            plain = [z for z in ingr if not ingredients.is_heading(z)] if again else ingr
+            if any(g in r["source"] for g in LOCKED) or len(plain) < 4 or any(ingredients.is_heading(z) for z in plain):
+                db.run("UPDATE recipes SET groups_checked=3 WHERE id=?", r["id"])
                 continue
             while _imports_busy():
                 time.sleep(15)
-            new = ingr
-            with runtime.keep_going():          # anything else: in the log, remembered as done all the same
+            failed = min(r["groups_checked"] or 0, 0) - 1
+            db.run("UPDATE recipes SET groups_checked=?, groups_tried=? WHERE id=? AND groups_checked IS ?",
+                   failed, time.time(), r["id"], r["groups_checked"])
+            # the pause holds for every recipe of this page: this one may be saved by hand meanwhile and count no more
+            db.run("UPDATE recipes SET groups_tried=? WHERE source=?", time.time(), r["source"])
+            asked_in_vain = False
+            new = plain
+            seen[r["site"]] = time.monotonic()
+            # anything unforeseen: in the log; tried again like a page that was not reached
+            with runtime.keep_going() as outcome:
                 try:
-                    new = recipe_import.groups_by_page(r["source"], ingr)
-                except RuntimeError as e:       # page gone/blocked: remember as done
-                    print(_('Headings for recipe %d not fetched: %s') % (r["id"], str(e)[:120]), flush=True)
-            # only insert if nothing changed since reading (e.g. being edited right now)
-            if new != ingr:
-                db.run("UPDATE recipes SET ingredients=?, groups_checked=2 WHERE id=? AND ingredients=?",
-                      json.dumps(new, ensure_ascii=False), r["id"], r["ingredients"])
+                    new = recipe_import.groups_by_page(r["source"], plain)
+                except recipe_import.Locked:         # the site wants no automatic visits: not asked again
+                    asked_in_vain, failed = True, -HEADINGS_TRIES
+                except (RuntimeError, OSError, ValueError, http.client.HTTPException):    # not there right now
+                    asked_in_vain = True
+            seen[r["site"]] = time.monotonic()       # the pause begins when the page is done
+            if asked_in_vain or outcome.error is not None:
+                # for every recipe of this page: it is not asked for once more for the next one (saved by hand: its mark stays)
+                db.run("""UPDATE recipes SET groups_checked=?, groups_tried=? WHERE source=? AND (groups_checked IS NULL OR groups_checked<=1)""",
+                       failed if failed > -HEADINGS_TRIES else 3, time.time(), r["source"])
+                time.sleep(5)
+                done = True
+                continue
+            new = [str(z)[:ingredients.LINE_MAX] for z in new]     # a heading of the page as long as a line may be (F8)
+            if len(new) > 200:                  # more than 200 lines with the headings: no line of the recipe may go
+                new = plain
+            if any(ingredients.is_heading(z) for z in new):
+                # only if nothing changed since reading (e.g. being edited right now); the old list is kept with it
+                db.run("""UPDATE recipes SET ingredients=?, ingredients_before=ingredients, groups_checked=3
+                          WHERE id=? AND ingredients=? AND groups_checked IS ?""",
+                      json.dumps(new, ensure_ascii=False), r["id"], r["ingredients"], failed)
                 print(_('Headings for recipe %d: %d') % (r["id"], sum(1 for z in new if ingredients.is_heading(z))), flush=True)
-            db.run("UPDATE recipes SET groups_checked=2 WHERE id=?", r["id"])
+            # (saved by hand while the page was loading: that mark stays)
+            db.run("UPDATE recipes SET groups_checked=3 WHERE id=? AND groups_checked=?", r["id"], failed)
+            db.run("UPDATE recipes SET groups_tried=NULL WHERE source=?", r["source"])
             time.sleep(5)
             done = True
         if not done:
@@ -994,6 +1188,9 @@ def import_next():
             return True
 
 
+_IMPORT_HOOKS = (recipe_import.report, ai.on__wait)      # while no import runs
+
+
 def import_run(jid):
     """Run one import job. -> False if it is not (or no longer) waiting."""
     j = db.one("SELECT * FROM imports WHERE id=?", jid)
@@ -1006,8 +1203,13 @@ def import_run(jid):
     def progress(percent, text):
         _state[jid] = (percent, text)
 
+    owner = threading.get_ident()
+
     def waiting():
-        _state[jid] = (_state.get(jid, (50, ""))[0], _('Waiting for the AI (currently busy) …'))
+        if threading.get_ident() == owner:       # only this job's wait – not another thread waiting for the AI meanwhile
+            _state[jid] = (_state.get(jid, (50, ""))[0], _('Waiting for the AI (currently busy) …'))
+    # this job's progress only while it runs: put back afterwards, so a later AI call (classification, the plan) does
+    # not write into a job long done (Gemini 3.1)
     recipe_import.report = progress
     ai.on__wait = waiting
     error = _('Error')
@@ -1021,6 +1223,9 @@ def import_run(jid):
             else:
                 traceback.print_exc()
             error = str(e)
+        finally:
+            if recipe_import.report is progress:       # not the hooks of an import that began meanwhile (after a reload)
+                recipe_import.report, ai.on__wait = _IMPORT_HOOKS
     if outcome.error is not None:
         error = str(outcome.error) or error
     if error is not None:
@@ -1034,6 +1239,10 @@ def import_run(jid):
 
 
 def _import_job(jid, j):
+    def preliminary():       # the entry taken over from Mealie that this import replaces
+        return db.one("SELECT id, image FROM recipes WHERE mealie_slug IS NOT NULL AND source=? AND status<>'ok'",
+                      j["url"]) if j["auto"] else None
+    before = preliminary() or {}
     t = j.get("text") or ""
     if t.startswith(MARKER):
         r = recipe_import.off_files(upload_paths(t), j["url"])
@@ -1042,34 +1251,37 @@ def _import_job(jid, j):
     else:
         r = recipe_import.import_recipe(j["url"])
     _state[jid] = (95, _('Saving …'))
-    target = db.one("SELECT id FROM recipes WHERE mealie_slug IS NOT NULL AND source=? AND status<>'ok'", j["url"]) if j["auto"] else None
-    data = dict(r, status="ok" if j["auto"] else "preview", origin="import")
+    target = preliminary()
+    # pasted text, a photo or a PDF: its address (if any) is what the text or the bookmarklet says, not a page Fooodie
+    # loaded itself – the AI never asks about it together with other recipes (F20)
+    data = dict(r, status="ok" if j["auto"] else "preview", origin="pasted" if t else "import")
+    data.pop("image", None)              # noted once its files are there
     data["title"] = recipe_import.title_clean(data.get("title"))       # “… | Chefkoch” – new imports only (0.9.2)
     if isinstance(data.get("ingredients"), list):                        # “3 EL rote” + “vegane …” – new imports only
-        data["ingredients"] = ingredients.lines_join(data["ingredients"])
+        # only as many lines as a recipe keeps (db.save_recipe) go through the brand rules (scan 2026-12-19 F11)
+        data["ingredients"] = [z for z in ingredients.lines_join(data["ingredients"]) if z is not None and str(z).strip()][:200]
         # brand names out (“Backin” -> “Backpulver”), in the recipe's own language – new imports only
         language = brands.language_of(data["ingredients"])            # unsure: product brands stay as they are
         data["ingredients"] = [brands.plain(z, language) for z in data["ingredients"]]
         keep = brands.kept(data["ingredients"])
-        data["steps"] = [brands.plain(z, language, prose=True, keep=keep) if isinstance(z, str) else z for z in data.get("steps") or []]
-    if target:      # taking over from Mealie: replace the preliminary entry with the fresh data
-        old = db.recipe(target["id"])
-        data["mealie_slug"] = old["mealie_slug"]
-        data["image"] = bool(r["image"]) or bool(old["image"])
-        rid = db.save_recipe(data, target["id"])
-    else:
-        data["image"] = bool(r["image"])
-        rid = db.save_recipe(data)
-    if r["image"]:
-        saved = False
-        with runtime.keep_going():
-            recipe_import.image_save(rid, r["image"])
-            saved = True
-        if not saved:
-            db.run("UPDATE recipes SET image=0 WHERE id=?", rid)
-    if r.get("step_images") is not None:     # step pictures (also remember “none”, then they are not fetched later)
-        db.run("UPDATE recipes SET step_images=? WHERE id=?",
-              json.dumps(recipe_import.step_images_save(rid, r["step_images"])), rid)
+        data["steps"] = [brands.plain(z, language, prose=True, keep=keep) if isinstance(z, str) else z
+                         for z in [z for z in data.get("steps") or [] if z is not None and str(z).strip()][:150]]
+    with recipe_import.PICTURES:         # “has a picture” and its files as one: merged in between, it would be lost
+        old = db.recipe(target["id"]) if target else None        # (deleted or merged meanwhile: a new recipe)
+        if old:         # taking over from Mealie: replace the preliminary entry with the fresh data
+            data["mealie_slug"] = old["mealie_slug"]
+            rid = db.save_recipe(data, old["id"])
+        else:
+            rid = db.save_recipe(data)
+        now = (old or {}).get("image") or 0
+        away = old and db.one("SELECT picture_removed p FROM recipes WHERE id=?", rid)["p"]       # deleted by hand: stays away
+        if r["image"] and not away and (not old or now == (before.get("image") or 0)):      # one uploaded while the page loaded stays
+            with runtime.keep_going():       # (else an earlier picture is still there)
+                recipe_import.image_save(rid, r["image"])
+                db.run("UPDATE recipes SET image=? WHERE id=?", now + 1, rid)
+        if r.get("step_images") is not None:     # step pictures (also remember “none”, then they are not fetched later)
+            db.run("UPDATE recipes SET step_images=? WHERE id=?",
+                  json.dumps(recipe_import.step_images_save(rid, r["step_images"])), rid)
     if not (db.one("SELECT classification FROM recipes WHERE id=?", rid) or {}).get("classification"):
         classify.save(rid, classify.estimate(db.recipe(rid)), "rule")     # the AI refines it later
         classify.trigger()
@@ -1108,6 +1320,11 @@ def _filter_features(r):
     return m
 
 
+# the recipes shown on the recipes page: every recipe one can cook from (not previews, not activities) – the status
+# values as they are since migrate.py renamed them (Gemini 1.3: the old German ones hid every recipe without a source)
+RECIPE_LIST = ",".join(filters.STATUS)
+
+
 def recipes(search="", status="ok"):
     st = [s for s in (status or "ok").split(",") if s]
     sql = ("SELECT id, title, source, image, servings, minutes, status, hint, created, kind, effort, cost, ingredients, steps "
@@ -1135,9 +1352,39 @@ def _picture(path):
     """A stored picture's bytes, or None. Read with O_NOFOLLOW and a size limit (read_regular): a link swapped in on the
     network share after image_find's check is refused, never followed to /data or /dev/zero (F2)."""
     try:
-        return recipe_import.read_regular(path)
+        return recipe_import.read_picture(path)
     except OSError:
         return None
+
+
+def _picture_set(rid, raw, asked=None):
+    """A recipe's new picture: the files and its version as one -> version. Not for a recipe that is gone meanwhile
+    (merged into another, deleted while the AI painted): its files would stay behind for nobody. asked: the version when
+    a picture that takes its time was asked for (painted, loaded from a link) – it never replaces one set since (Copilot)."""
+    with recipe_import.PICTURES:
+        now = _picture_as_asked(rid, asked)
+        recipe_import.image_save(rid, raw)
+        version = max(int(time.time()), now + 1)        # (two within a second: two versions)
+        db.run("UPDATE recipes SET image=?, picture_removed=NULL WHERE id=?", version, rid)
+    return version
+
+
+def _picture_as_asked(rid, asked):
+    """The version of a recipe's picture now (0: none) – an error if it is not the one the person saw (asked; None: any)."""
+    now = db.one("SELECT image FROM recipes WHERE id=?", rid)
+    if not now:
+        raise plan.Error(_("Recipe %s does not exist.") % rid)
+    if asked is not None and (now["image"] or 0) != asked:
+        raise plan.Error(_("The recipe got another picture in the meantime – that one stays."))
+    return now["image"] or 0
+
+
+def _picture_away(rid, asked=None):
+    """Take a recipe's picture away (its step pictures stay) – for good: neither a later start nor Mealie adds one again."""
+    with recipe_import.PICTURES:
+        _picture_as_asked(rid, asked)
+        db.run("UPDATE recipes SET image=0, picture_removed=1 WHERE id=?", rid)
+        recipe_import.pictures_remove(rid, steps=False)
 
 
 def _image_path(rid, small, step=None):
@@ -1149,30 +1396,53 @@ def _image_path(rid, small, step=None):
 # ---------------------------------------------------------------- HTTP
 # actions on behalf of a person: only if it is certain who that is (sidebar, API key or confirmed device)
 PERSONAL = {"/vote", "/rating", "/suggestion", "/suggestion/away", "/plan/ai_day", "/plan/ai", "/plan/manual", "/plan/move",
-               "/poll", "/course", "/course/away"}
+               "/poll", "/course", "/course/away", "/shopping/home"}
 
 
 def assist_answer(d, speaker=None, c=None):
     """Voice assistant: answer one recognised sentence (“put the ingredients for Friday on the shopping list” fills it).
     c: the caller – marked voice_changed when a checked run changed something (only then the TV view reloads, F201)."""
     changed: list[str] = []
-    res = assist.answer(d, lambda date: shopping_fill(start=date, days=1, days_choice=[date]), speaker, changed)
+    def fill(date):
+        with _list_lock(plan.Error):            # spoken: “please try again in a moment”
+            return shopping_fill(start=date, days=1, days_choice=[date])
+    res = assist.answer(d, fill, speaker, changed)
     if c is not None and changed:
         c.voice_changed = True
     return res
 
 
-def _recipe_shown(r):
-    """A recipe as the card shows it: classification, filters, steps as shown with their ingredients, notes.
+def _lead_shown(r):
+    """Lead time of a recipe (marinating 3 to 5 days …) and, for its next planned day within two weeks, from when and
+    until when it has to begin -> {min, max, what, step, date, start, latest} or None."""
+    lead = prep.lead(r.get("steps"), r.get("ingredients"))
+    if not lead or not r.get("id"):
+        return lead
+    today = plan.today()
+    for i in range(prep.DAYS_MAX + 1):
+        d = today + dt.timedelta(days=i)
+        # the main dish of the day, or a course of its menu (a dessert that rests overnight)
+        if r["id"] in [plan.winner_recipe(d.isoformat())] + [g["recipe_id"] for g in plan.courses(d.isoformat())]:
+            first, latest = prep.start_days(d, lead)
+            if latest >= today:            # still to be done (a meal whose preparation is past: no date)
+                return {**lead, "date": d.isoformat(), "start": max(first, today).isoformat(), "latest": latest.isoformat()}
+    return lead
+
+
+def _recipe_shown(r, who):
+    """A recipe as the card shows it: classification, filters, steps as shown with their ingredients, notes, rating.
+    who: only a verified person (Caller.safe_who) – their own stars, never those of a name sent along (F40).
     The edit answer is the same, so a saved recipe looks as it does when opened again."""
     r["classification"] = plan.classification(r)
     with runtime.keep_going():
         r["filter_tags"] = {str(k): v["fits"] for k, v in filters.tags_by(r["id"]).items()}
         r["filter_manual"] = [str(k) for k, v in filters.tags_by(r["id"]).items() if v["source"] == "manual"]
     r["step_ingredients"] = ingredients.step_mapping(r["ingredients"], r["steps"], r["title"])
+    r["lead"] = _lead_shown(r)
     # as shown: long steps split (stored steps and the editor stay as they are) – ingredients per part,
     # view_origin = index of the stored step (step pictures and notes belong to it)
     r["comments"] = db.rows("SELECT id, who, text, step, ts FROM comments WHERE recipe_id=? ORDER BY ts", r["id"])
+    r["rating"] = preferences.rating(r["id"], who)
     # a stored step with a picture or a note stays a step of its own (also a “Tipp:” one): both stay reachable
     keep = db.step_keep(r)
     view = ingredients.view_steps(r["steps"], keep)
@@ -1247,6 +1517,7 @@ def route(c, method, p, q, d, own=None):
         return {"ok": True, "language": settings.value("language"), "voters": plan.voters(),
                 "access": plan.access(c.sidebar_who) if c.sidebar_who else None, "days": int(runtime.get("FOOODIE_DAYS", "7")),
                 "round": dict(_round), "tv": bool(runtime.get("FOOODIE_TV_CAST")), "pantry": runtime.get("FOOODIE_PANTRY") == "true",
+                "home_days": bool(settings.value("home_days")),
                     "recipes": db.one("SELECT COUNT(*) n FROM recipes WHERE status='ok'")["n"],
                 "without_source": db.one("SELECT COUNT(*) n FROM recipes WHERE status IN ('without_source','import_error')")["n"],
                 "preview": db.one("SELECT COUNT(*) n FROM recipes WHERE status='preview'")["n"], "ai_images": image_ai.away() != "off",
@@ -1257,7 +1528,7 @@ def route(c, method, p, q, d, own=None):
         # own stars only for a verified person (sidebar, API key, confirmed device) – never for a name sent along (F40)
         return plan.overview(d.get("start") or q.get("start"), plan.days_limit(d.get("days") or q.get("days")), safe)
     if p == "/recipes":
-        return {"recipes": recipes(d.get("search") or q.get("search", ""), d.get("status") or q.get("status", "ok,uebernahme,import_fehler,ohne_quelle"))}
+        return {"recipes": recipes(d.get("search") or q.get("search", ""), d.get("status") or q.get("status", RECIPE_LIST))}
     # ---- ratings, preferences (allergies, dislikes), duplicate recipes
     if p == "/remember":
         # view settings per person (sorting, view, cooking mode …) – apply on all devices and addresses
@@ -1270,18 +1541,27 @@ def route(c, method, p, q, d, own=None):
                 raise plan.Error(_("Unknown language."))
             if name not in REMEMBERABLE or name == "design" and w not in ("ha", "own"):
                 raise plan.Error(_('Unknown setting.'))
-            db.run("INSERT OR REPLACE INTO remembered VALUES (?,?,?)", who, name, json.dumps(d.get("value"))[:4000])
+            value = json.dumps(d.get("value"))
+            if len(value) > REMEMBER_MAX:  # stored whole or not at all: a cut-off value made every setting unreadable (Codex 16)
+                raise plan.Error(_("Too much to remember – this setting was not saved."))
+            db.run("INSERT OR REPLACE INTO remembered VALUES (?,?,?)", who, name, value)
             return {"ok": True}
-        return {r["name"]: json.loads(r["value"]) for r in db.rows("SELECT name, value FROM remembered WHERE who=?", who)}
+        res = {}
+        for r in db.rows("SELECT name, value FROM remembered WHERE who=?", who):
+            try:
+                res[r["name"]] = json.loads(r["value"])
+            except ValueError:         # cut off by an older version: left out, the other settings stay readable
+                continue
+        return res
     if p == "/activities":
         # leftovers, eating out …: everyone may read, only admins in the sidebar may change
         if method == "POST":
             configure_check(c)
             try:
-                return activities.save(d.get("activities"))
+                return activities.save(d.get("activities"), d.get("revision"))
             except ValueError as e:
                 raise plan.Error(str(e)) from e
-        return {"activities": activities.items(), "frequency": activities.frequency_names()}
+        return activities.listing()
     if p == "/setup":
         # first start: guided setup (people, AI, shopping list, recipes, storage) – HA admins only
         configure_check(c)
@@ -1324,14 +1604,18 @@ def route(c, method, p, q, d, own=None):
                 return translation.state(code)
             if act == "check":
                 return {"hints": translation.check(code)}
+        except translation.NotStarted:         # “busy”, not an error of the app
+            raise plan.Unavailable(_("Too many requests at once – please try again in a moment.")) from None
         except ValueError as e:
             raise plan.Error(str(e)) from e
         return None
     if p == "/course" and method == "POST":
         # menu: starter, side, dessert for the day's dish (recipe or free text)
-        return plan.course_add(d.get("date"), d.get("kind"), who, d.get("recipe_id"), d.get("text"))
+        with _plan_lock():
+            return plan.course_add(d.get("date"), d.get("kind"), who, d.get("recipe_id"), d.get("text"))
     if p == "/course/away" and method == "POST":
-        return plan.course_remove(d.get("id"), who)
+        with _plan_lock():
+            return plan.course_remove(d.get("id"), who)
     if p == "/recipes/classification" and method == "POST":
         # correct kind (main dish/cake …), effort, cost by hand – the AI then leaves it alone
         plan.check_who(who)
@@ -1342,7 +1626,16 @@ def route(c, method, p, q, d, own=None):
     if p == "/rating" and method == "POST":
         plan.check_who(who)
         try:
-            return preferences.rate(int(d["recipe_id"]), who, str(d.get("date") or dt.date.today().isoformat()), d.get("stars") or 0)
+            # a real day (one form, so one row per person, dish and day) of a recipe that exists: not any text (F15);
+            # no lower bound: an old rating can still be changed or taken back
+            day = dt.date.fromisoformat(str(d.get("date") or dt.date.today().isoformat()))
+            if (day - plan.today()).days > RATING_AHEAD:
+                raise plan.Error(_('Date is too far away.'))
+            rid = int(d["recipe_id"])
+            with db.transaction():      # check and rating as one: a recipe deleted meanwhile leaves no rating behind
+                if not db.one("SELECT 1 FROM recipes WHERE id=?", rid):
+                    raise plan.Error(_('Recipe does not exist.'))
+                return preferences.rate(rid, who, plan.iso(day), d.get("stars") or 0)
         except ValueError as e:
             raise plan.Error(str(e)) from e
     if p.startswith("/preferences"):
@@ -1362,21 +1655,31 @@ def route(c, method, p, q, d, own=None):
         plan.check_admin(c.sidebar_who or "")
         if p == "/duplicates/together" and method == "POST":
             keep, away = int(d["keep"]), int(d["away"])
-            try:
-                r = preferences.merge(keep, away)
-            except ValueError as e:
-                raise plan.Error(str(e)) from e
-            for name in [f for d_ in (recipe_import.IMAGES, recipe_import.nas_images()) if d_
-                         for f in glob.glob(os.path.join(d_, "%d.jpg" % away)) + glob.glob(os.path.join(d_, "%d_*.jpg" % away))]:
+            with recipe_import.PICTURES:       # deciding, copying and the new version as one: no upload, move or delete in between
+                a, b = db.recipe(keep), db.recipe(away)
                 try:
-                    if r["image_accept"]:
-                        os.replace(name, name.replace(os.sep + "%d" % away, os.sep + "%d" % keep, 1))
-                    else:
-                        os.remove(name)
-                except OSError:
-                    pass
-            if r["image_accept"]:
-                db.run("UPDATE recipes SET image=? WHERE id=?", int(time.time()) % 100000, keep)
+                    taken = bool(a and b and keep != away and b["image"] and not a["image"]) and recipe_import.pictures_take(away, keep)
+                except recipe_import.PictureMissing as e:
+                    raise plan.Unavailable(_("The picture of the other recipe was not found – nothing was merged. Is the network folder "
+                                             "connected? If the picture is gone for good, give that recipe a new one first.")) from e
+                except OSError as e:           # nothing merged yet: it can be tried again (Copilot)
+                    raise plan.Unavailable(_("The picture cannot be taken over right now (storage not readable) – nothing was merged, "
+                                             "please try again in a moment.")) from e
+                try:
+                    # not while a list is written: its notes would point at the deleted recipe, the meal be added again (CodeRabbit
+                    # on #202). Locked here only: copying on a slow share must not hold up the list. Nothing that holds the
+                    # list lock may want PICTURES (always in this order)
+                    with i18n.temporarily(i18n.language()), _plan_lock(), db.transaction():
+                        preferences.merge(keep, away)
+                        if taken:
+                            db.run("UPDATE recipes SET image=?, picture_removed=NULL WHERE id=?", int(time.time()) % 100000, keep)
+                except BaseException as e:
+                    if taken:
+                        recipe_import.pictures_remove(keep, steps=False)
+                    if isinstance(e, ValueError):
+                        raise plan.Error(str(e)) from e
+                    raise
+                recipe_import.pictures_remove(away)
             return {"ok": True, "duplicates": preferences.duplicates()}
         return {"duplicates": preferences.duplicates()}
     if p == "/mealie":
@@ -1424,13 +1727,13 @@ def route(c, method, p, q, d, own=None):
         if not r:
             raise plan.Error(_('Recipe does not exist.'))
         if not act:
-            return _recipe_shown(r)
+            return _recipe_shown(r, safe)
         if act == "pdf" and method == "GET":         # “Save as PDF”: the sheet of the print button as a file (base64 in JSON)
             s, doc = _recipe_document(rid, q.get("servings"))
             return {"name": _pdf_name(s["title"]), "pdf": base64.b64encode(doc.pdf()).decode()}
         if act == "print" and method == "POST":      # print on the network printer (the HA app on iPhone/iPad cannot print a page)
             plan.check_who(who)
-            address, answer = _printer_for(d)
+            address, answer = _printer_for(d, may_configure(c))
             if answer:
                 return answer
             s, doc = _recipe_document(rid, d.get("servings"))
@@ -1467,37 +1770,44 @@ def route(c, method, p, q, d, own=None):
                     r[k] = d[k]
             r["status"] = "ok"
             r["hint"] = None
+            r.pop("image", None)               # not saved back: a picture may have been set since it was read
             db.save_recipe(r, rid)
             fresh = db.recipe(rid)
             if not fresh:                       # discarded meanwhile (another tap or device): nothing to accept any more
                 raise plan.Error(_('Recipe does not exist.'))
             return recipe_short(fresh)
         if act in ("discard", "delete"):
-            if act == "discard":
-                # check and delete in one statement: a recipe accepted a moment ago (another tap or device) is not lost
-                if not db.changed("DELETE FROM recipes WHERE id=? AND status='preview'", rid):
-                    raise plan.Error(_('Only freshly imported recipes (preview) can be discarded.'))
-            else:
-                # delete for good: admins only; not while it is in the plan today or later
-                plan.check_admin(who)
-                planned = db.one("SELECT date FROM suggestions WHERE recipe_id=? AND date>=? ORDER BY date LIMIT 1", rid, str(plan.today()))
-                if planned:
-                    raise plan.Error(_('Still in the plan (%s) – replace it there first, then delete.') % planned["date"])
-                for t in ("ratings", "comments", "shopped"):
-                    db.run("DELETE FROM %s WHERE recipe_id=?" % t, rid)
-                db.run("DELETE FROM recipes WHERE id=?", rid)
-            folder = [d for d in (recipe_import.IMAGES, recipe_import.nas_images()) if d]
-            for pf in [os.path.join(d, "%d%s.jpg" % (rid, e)) for d in folder for e in ("", "_small")] + \
-                    [f for d in folder for f in glob.glob(os.path.join(d, "%d_s*.jpg" % rid))]:
-                try:
-                    os.remove(pf)
-                except OSError:
-                    pass
+            with recipe_import.PICTURES:      # recipe and files as one: not while it is merged or gets a picture (Copilot)
+                if act == "discard":
+                    # check and delete in one statement: a recipe accepted a moment ago (another tap or device) is not lost
+                    with db.transaction():  # and nothing of it left behind: a reused id never inherits it (scan 2026-12-19 F24)
+                        if not db.changed("DELETE FROM recipes WHERE id=? AND status='preview'", rid):
+                            raise plan.Error(_('Only freshly imported recipes (preview) can be discarded.'))
+                        for t in ("ratings", "comments", "shopped", "courses"):
+                            db.run("DELETE FROM %s WHERE recipe_id=?" % t, rid)
+                else:
+                    # delete for good: admins only; not while it is in the plan today or later
+                    plan.check_admin(who)
+                    with db.transaction():   # check and delete as one: a course added meanwhile is never deleted with it
+                        planned = db.one("SELECT date FROM suggestions WHERE recipe_id=? AND date>=? UNION SELECT date FROM "
+                                         "courses WHERE recipe_id=? AND date>=? ORDER BY date LIMIT 1",
+                                         rid, str(plan.today()), rid, str(plan.today()))
+                        if planned:          # a course of a menu, too (scan 2026-12-19 F24)
+                            raise plan.Error(_('Still in the plan (%s) – replace it there first, then delete.') % planned["date"])
+                        for t in ("ratings", "comments", "shopped", "courses"):
+                            db.run("DELETE FROM %s WHERE recipe_id=?" % t, rid)
+                        db.run("DELETE FROM recipes WHERE id=?", rid)
+                recipe_import.pictures_remove(rid)
             return {"ok": True}
+        if act == "headings_undo":            # the ingredients as they were before the headings were fetched
+            if not db.headings_undo(rid):
+                raise plan.Error(_('The ingredients were changed since – nothing to undo.'))
+            return _recipe_shown(db.recipe(rid), safe)
         if act == "edit" and method == "POST":
             # correct a recipe afterwards – the status (e.g. preview) stays as it is
             if "title" in d and not str(d["title"]).strip():
                 raise plan.Error(_('The title must not be empty.'))
+            shown = list(r["ingredients"])
             for k in ("title", "source"):
                 if k in d:
                     r[k] = (str(d[k] or "").strip() or None) if k == "source" else str(d[k]).strip()
@@ -1510,12 +1820,17 @@ def route(c, method, p, q, d, own=None):
             for k in ("ingredients", "steps"):
                 if k in d:
                     r[k] = [str(x).strip() for x in (d[k] or []) if str(x).strip()]
-            db.save_recipe(dict(r, image=r.get("image")), rid)
-            if r.get("image", 0) > 1:      # keep the picture version
-                db.run("UPDATE recipes SET image=? WHERE id=?", r["image"], rid)
-            saved = db.recipe(rid)
+            r.pop("image", None)               # not saved back: a picture may have been set since it was read
+            with db.transaction():                 # as one: an undo in between would take the headings just written away
+                db.save_recipe(r, rid)
+                if "ingredients" in d:             # written by hand: headings are never fetched for it (again)
+                    db.run("UPDATE recipes SET groups_checked=3 WHERE id=?", rid)
+                saved = db.recipe(rid)
+                if saved["ingredients"] != shown:  # lines or headings of their own: an undo would take those away
+                    db.run("UPDATE recipes SET ingredients_before=NULL WHERE id=?", rid)
+                    saved["headings_undo"] = False
             try:
-                return _recipe_shown(saved)
+                return _recipe_shown(saved, safe)
             except sqlite3.Error:            # saved already: the plain recipe, not an error that invites a second save
                 # marked: without its notes and the rest of the view – the card must not keep it as the full recipe
                 return dict(saved, view_incomplete=True)
@@ -1536,32 +1851,41 @@ def route(c, method, p, q, d, own=None):
             if len(raw) > MAX_FILE:
                 raise plan.Error(_('Image too large (max. 20 MB).'))
             saved = False
-            with runtime.keep_going():
-                recipe_import.image_save(rid, raw)
+            with runtime.keep_going() as outcome:
+                # a proposal of the AI says which picture it was made for: one set since stays
+                version = _picture_set(rid, raw, d.get("asked") if d.get("data") else r["image"] or 0)
                 saved = True
+            if isinstance(outcome.error, (plan.Error, sqlite3.Error)):      # not the picture's fault
+                raise outcome.error
             if not saved:
                 raise plan.Error(_('That is not an image the app can read (JPEG, PNG, WebP …).'))
-            version = int(time.time())
-            db.run("UPDATE recipes SET image=? WHERE id=?", version, rid)
             return {"image": version}
+        if act == "image_remove" and method == "POST":
+            _picture_away(rid, d.get("asked"))
+            return {"image": 0}
         if act == "ai_image" and method == "POST":
-            # ✨ AI picture on request (mainly for recipes written by hand)
+            # ✨ AI picture on request (mainly for recipes written by hand). preview: only shown, nothing is stored – the
+            # picture there stays until this one is taken over (sent back as a picture of one's own)
             plan.check_who(who)
+            asked = _picture_as_asked(rid, d.get("asked"))       # before painting: a picture may cost something
             failure, saved = None, False
-            with runtime.keep_going():
+            with runtime.keep_going() as outcome:
                 try:
-                    raw, whence = image_ai.generate(r)
-                    recipe_import.image_save(rid, raw)
+                    raw, whence = image_ai.generate(r, d.get("wish"))
+                    if d.get("preview"):
+                        proposal = "data:image/jpeg;base64," + base64.b64encode(recipe_import.picture_jpeg(raw)).decode()
+                    else:
+                        version = _picture_set(rid, raw, asked)
                     saved = True
                 except image_ai.Error as e:
                     failure = e
             if failure:
                 raise plan.Error(str(failure)) from failure
+            if isinstance(outcome.error, (plan.Error, sqlite3.Error)):      # not the picture's fault
+                raise outcome.error
             if not saved:
                 raise plan.Error(_("The AI image could not be saved."))
-            version = int(time.time())
-            db.run("UPDATE recipes SET image=? WHERE id=?", version, rid)
-            return {"image": version, "away": whence}
+            return {"preview": proposal, "away": whence} if d.get("preview") else {"image": version, "away": whence}
         if act == "translate":
             # only translate and return – it is saved in the editor
             try:
@@ -1599,7 +1923,10 @@ def route(c, method, p, q, d, own=None):
         if j and not (c.safe_who and j["who"] == c.safe_who) and not plan.is_admin(c.safe_who or ""):
             j = None                                # someone else's import (job numbers count up): as if there were none
         if j:
-            j.pop("text", None)
+            t = j.pop("text", None) or ""
+            # a pasted text nothing could read: the form for own recipes starts with it
+            if j["status"] == "error" and t and not t.startswith(MARKER) and not recipe_text.is_data(t):
+                j["draft"] = recipe_text.draft(t)
             j["progress"], j["step"] = _state.get(j["id"], (100, "") if j["status"] in ("done", "error") else (0, _('Waiting …')))
         if j and j["recipe_id"]:
             j["recipe"] = db.recipe(j["recipe_id"])
@@ -1609,7 +1936,8 @@ def route(c, method, p, q, d, own=None):
             return {"id": plan.change(d["date"], int(d["recipe_id"]), who, d.get("note"))}
         return {"id": plan.suggest(d["date"], int(d["recipe_id"]), who)}
     if p == "/plan/move" and method == "POST":
-        plan.move(d.get("author"), d.get("after"), who)
+        with _plan_lock():             # not while a list is written: its notes of the days would be stored under the old day
+            plan.move(d.get("author"), d.get("after"), who)
         return {"ok": True}
     if p == "/poll":
         if method == "POST":
@@ -1618,13 +1946,15 @@ def route(c, method, p, q, d, own=None):
     if p == "/suggestion/fixed" and method == "POST":
         return plan.fix(int(d["id"]), who, d.get("fixed", True) is not False)
     if p == "/day/empty" and method == "POST":
-        return plan.day_empty(d.get("date"), who)
+        with _plan_lock():
+            return plan.day_empty(d.get("date"), who)
     if p == "/plan/for_all" and method == "POST":
         return plan.for_all_approve(int(d["plan_id"]), who)
     if p == "/suggestion/delete" and method == "POST":
         if not d.get("id"):
             raise plan.Error(_('Please give the suggestion.'))
-        return plan.suggestion_delete(int(d["id"]), who)
+        with _plan_lock():
+            return plan.suggestion_delete(int(d["id"]), who)
     if p == "/suggestion/away" and method == "POST":
         plan.withdraw(int(d["id"]), who)
         return {"ok": True}
@@ -1669,7 +1999,7 @@ def route(c, method, p, q, d, own=None):
         return plan.approve(int(d["plan_id"]), who)
     if p == "/shopping/fill" and method == "POST":
         tw = d.get("days_choice")
-        if tw is not None and not isinstance(tw, list):
+        if tw is not None and (not isinstance(tw, list) or len(tw) > DAYS_CHOICE_MAX):
             raise plan.Error(_('tage_wahl must be a list of days.'))
         # impatient taps (or a script started twice): one fill at a time, the same request within FILL_REPEAT
         # seconds gets the answer of the first instead of filling again
@@ -1677,9 +2007,7 @@ def route(c, method, p, q, d, own=None):
                          sort_keys=True, default=str)
         # wait a little for a fill that runs, never for ever: in the integration a waiting request holds one of Home
         # Assistant's shared threads (F29)
-        if not _FILL_LOCK.acquire(timeout=FILL_WAIT):
-            raise plan.Unavailable(_("Too many requests at once – please try again in a moment."))
-        try:
+        with _list_lock():
             t, last_sig, last = _FILL_LAST
             if last_sig == sig and time.time() - t < FILL_REPEAT:
                 return last
@@ -1687,8 +2015,6 @@ def route(c, method, p, q, d, own=None):
                                 new=bool(d.get("new")))
             _FILL_LAST[:] = [time.time(), sig, res]
             return res
-        finally:
-            _FILL_LOCK.release()
     if p == "/printer/find" and method == "POST":
         configure_check(c)          # the server connects into the home network: Home Assistant administrators only (F33)
         return {"printers": printer.find(ha.host_addresses())}
@@ -1704,11 +2030,12 @@ def route(c, method, p, q, d, own=None):
         if script and not (runtime.get("FOOODIE_PRINTER") or "").strip() and not d.get("printer"):
             ha.call_service("script", script.replace("script.", "", 1))       # the own print script of the setup
             return {"ok": True}
-        items = open_shopping_list()
+        with _plan_lock(only_read=True):        # not while a list is written: old and new entries stand next to each other (CodeRabbit)
+            items = open_shopping_list()
         if not items:                                # no blank sheet: say which list was empty
             return {"failed": True, "empty": True,
                     "error": _("The shopping list %s is empty – nothing printed.") % (_items() or "–")}
-        address, answer = _printer_for(d)            # the same printer choice as for recipes
+        address, answer = _printer_for(d, may_configure(c))      # the same printer choice as for recipes
         if answer:
             return answer
         notes = shopping.for_remembered()
@@ -1722,13 +2049,17 @@ def route(c, method, p, q, d, own=None):
         return {"timers": timers.running(), "people": timers.people()}
     if p == "/timers/announce" and method == "POST":   # settings: “Try the announcement” – whoever may change settings
         configure_check(c)
-        done = announce.rung({"id": 0, "label": _("Test"), "late": False})
-        if not done:
+        # a speaker Home Assistant cannot reach now (a phone's or tablet's player while its app is closed) is named
+        unreachable: list[str] = []
+        failed: list[str] = []                         # tried, but it did not get through (the log has why)
+        done = announce.rung({"id": 0, "label": _("Test"), "late": False}, skipped=unreachable, failed=failed)
+        if not done and not unreachable and not failed:
             raise plan.Error(_('Nothing to announce: switch it on and choose speakers, a script or people.'))
-        return {"announced": done}
+        return {"announced": done, "unreachable": unreachable, "not_through": failed}   # not “failed”: the rest_command transport reads that as an API error
     m = re.match(r"^/timers/(\d+)/stop$", p)
     if m and method == "POST":
-        return {"timers": timers.stop(who, m.group(1), bool(d.get("series")))}
+        gone: list[int] = []
+        return {"timers": timers.stop(who, m.group(1), bool(d.get("series")), gone), "stopped": gone}
     if p == "/round":
         if method == "POST":
             action = d.get("action")
@@ -1761,6 +2092,9 @@ def route(c, method, p, q, d, own=None):
             plan.check_who(who)
             res = pantry.check_in(d, who)
             res["struck"] = shopping_tick_off(res["ingredient"], d.get("name"))
+            if res["struck"]:
+                bought.forget(res["struck"])         # in the pantry already: the list watch must not add it again
+            bought.scanned(res["ingredient"])        # ticked off earlier (a row from the list watch): one package, one row
             return res
         return dict(pantry.overview(), unknown=scanner.unknown())
     if p == "/stock/out" and method == "POST":
@@ -1795,19 +2129,36 @@ def route(c, method, p, q, d, own=None):
         # into a retailer's cart: only a person allowed to plan (checked above for every POST) – no automation's key,
         # no voice satellite; the lines come from the shopping list in HA, never from the request
         from . import retailers
+
+        def entries_now():        # not while a list is written: the old entries stand next to the new ones, both would be sent
+            with _plan_lock(only_read=True):
+                return open_shopping_entries()
         if c.api_key or not c.safe_who or (c.from_ha and not c.sidebar_who):
             raise plan.Error(_("Only a person who may plan can send the shopping list to a retailer."))
         try:                                     # the list is read inside the send's lock, the newest one
-            return retailers.send(str(d.get("retailer") or ""), open_shopping_entries, again=d.get("again") is True)
+            return retailers.send(str(d.get("retailer") or ""), entries_now, again=d.get("again") is True)
         except retailers.Error as e:
             raise plan.Error(str(e)) from None
     if p == "/shopping/descriptions":
         return shopping.for_remembered()       # for the print script: entry -> “for …”
+    if p == "/shopping/missing":
+        # what the shopping reminder would name now, to mark “I still have it” (the notification opens it)
+        with runtime.keep_going():
+            return {"missing": reminders.missing_shopping(plan.today(), open_shopping_list() if ha.available() else [])}
+        return {"missing": reminders.missing_shopping(plan.today(), [])}       # the list not reachable: without it
+    if p == "/bought" and method == "POST":
+        # “I still have it”: the ingredients count as at home (lasting ones 60 days, fresh ones until Sunday)
+        plan.check_who(who)
+        names = d.get("names")
+        if not isinstance(names, list) or not names or len(names) > 50:
+            raise plan.Error(_('Please name what you still have.'))
+        return {"names": [n for x in names for n in bought.note(str(x)[:80], plan.today(), kept=True)]}
     if p == "/shopping/preview" and method == "POST":
         # preview in the background with progress (the AI classification can take a while) -> {job}
         tw = d.get("days_choice")
-        if tw is not None and not isinstance(tw, list):
+        if tw is not None and (not isinstance(tw, list) or len(tw) > DAYS_CHOICE_MAX):
             raise plan.Error(_('tage_wahl must be a list of days.'))
+        _notes_stored()
         return {"job": preview_start(d.get("start"), plan.days_limit(d.get("days")), tw)}
     m = re.match(r"^/shopping/preview/(\w+)$", p)
     if m:
@@ -1815,15 +2166,20 @@ def route(c, method, p, q, d, own=None):
         if not j:
             raise plan.Error(_('This calculation no longer exists – please tap “Next” again.'))
         return j
+    if p == "/shopping/home" and method == "POST":
+        return shopping.home(d.get("date"), d.get("home") is True, who)
     if p == "/shopping" and method == "POST":
         tw = d.get("days_choice")
-        if tw is not None and not isinstance(tw, list):
+        if tw is not None and (not isinstance(tw, list) or len(tw) > DAYS_CHOICE_MAX):
             raise plan.Error(_('tage_wahl must be a list of days.'))
+        _notes_stored()
         if d.get("only_days"):
             return shopping.compute([], d.get("start"), plan.days_limit(d.get("days")),
                                      remember=False, only_days=True)
-        return shopping.compute([str(x)[:200] for x in (d.get("present") or [])[:500]], d.get("start"), plan.days_limit(d.get("days")),
-                                 remember=not d.get("test_run"), days_choice=tw)
+        res = shopping.compute([str(x)[:200] for x in (d.get("present") or [])[:500]], d.get("start"), plan.days_limit(d.get("days")),
+                               remember=not d.get("test_run"), days_choice=tw)
+        shopping.released(res)              # the caller writes the list itself: what was held back is in it now
+        return res
     if p == "/pantry":
         if method == "POST":
             plan.check_who(who)

@@ -71,7 +71,10 @@ _k("petersilie|schnittlauch|basilikum|dill|koriander|minze|thymian frisch|rosmar
 _k("radieschen", OG, st=1, mz="Bund Radieschen")
 _k("mais", DRY, p=(285, "g", "Dose"), round=True)
 # bread & bakery
-_k("brot|brötchen|toast|toastbrot|baguette|fladenbrot|burger buns|burgerbrötchen|tortilla|tortillas|wraps", BREAD, st=1, mz="Stück")
+_k("brot|brötchen|toast|toastbrot|baguette|fladenbrot|burger buns|burgerbrötchen|tortilla|tortillas|wraps", BREAD, st=1, mz="Brote")
+# hot dog buns are long rolls of their own, not just any rolls (“4 Hot Dog Brötchen” was “Brötchen” on the list)
+_k("hotdogbrötchen|hotdog-brötchen|hot dog brötchen|hot-dog-brötchen|hotdog brötchen|hot-dog brötchen|hot dog-brötchen", BREAD,
+   one=True, st=1, mz="Hotdog-Brötchen")
 _k("semmelbrösel|paniermehl", SPICE, tbsp=8)
 # chilled
 _k("milch|vollmilch", CHILLED, p=(1000, "ml", "Liter"), round=True)
@@ -209,7 +212,7 @@ for _de, _words, _plural, _extra in _en.ENTRIES:
     if _w[0] in K:                     # same word in both languages (“zucchini”, “butter”): only add words
         K[_w[0]]["w"] = K[_w[0]]["w"] + [x for x in _w if x not in K[_w[0]]["w"]]
         continue
-    _base.update(w=_w, whole=True, en=True, **_extra)
+    _base.update(w=_w, whole=True, en=True, base=_de, **_extra)
     _base.pop("mz", None)
     if _plural:
         _base["mz"] = _plural
@@ -223,7 +226,7 @@ for _code, _items in _world.LANGUAGES.items():          # Spanish, French, Dutch
             K[_w[0]].setdefault("spr", {})[_code] = (_w[0], _plural)
             continue
         _base = dict(K[_de])
-        _base.update(w=_w, whole=True, sp=_code, **_extra)
+        _base.update(w=_w, whole=True, sp=_code, base=_de, **_extra)
         _base.pop("mz", None)
         _base.pop("spr", None)
         if _plural:
@@ -286,6 +289,7 @@ def _number(t, small=True):
 
 
 _PATTERN: dict[str, list[tuple[int, str, str, re.Pattern[str], re.Pattern[str] | None]]] = {}
+_INDEX: dict[str, tuple[dict[str, list[int]], list[int]]] = {}          # per language: first three letters -> patterns
 WORD_TO_KEY: dict[str, str] = {}
 
 
@@ -301,8 +305,9 @@ def _canon(key, w):
     return min(short, key=len) if short else w
 
 
-def _pattern():
-    german = list_language()
+def _pattern(german=None):
+    # a caller that already holds the language passes it: patterns and index then come from the same language
+    german = german or list_language()
     if german not in _PATTERN:
         m = []
         for key, e in K.items():
@@ -312,8 +317,16 @@ def _pattern():
                 whole = re.compile(r"(?:^|[\s\-])(" + re.escape(w) + (r"(?:e?n|s|e)?" if not e.get("whole") else r"(?:s|es)?")
                                   + r")(?=[\s\-])")
                 end_date = re.compile(r"(" + re.escape(w) + r"(?:e?n|s)?)(?=[\s])") if len(w) >= 5 and not e.get("whole") else None
-                m.append((len(w), 0 if entry_language(e) == german else 1, key, k, whole, end_date))
-        _PATTERN[german] = [(x[0], x[2], x[3], x[4], x[5]) for x in sorted(m, key=lambda x: (-x[0], x[1]))]
+                m.append((len(w), 0 if entry_language(e) == german else 1, key, k, whole, end_date, w))
+        m.sort(key=lambda x: (-x[0], x[1]))
+        # a pattern can only match where its word stands in the text, so where the word's first three letters are: a
+        # text is searched by the few patterns whose letters it holds, not by all 2,500 (scan 2026-12-19 F5, F27)
+        index: dict[str, list[int]] = {}
+        short: list[int] = []
+        for i, x in enumerate(m):
+            (index.setdefault(x[6][:3], []) if len(x[6]) >= 3 else short).append(i)
+        _INDEX[german] = (index, short)                 # first: whoever finds the patterns finds their index too
+        _PATTERN[german] = [(x[0], x[2], x[3], x[4], x[5]) for x in m]
     return _PATTERN[german]
 
 
@@ -327,7 +340,12 @@ def _catalog_hits(name, _german):
     """Longest catalogue word in the text -> (group name, catalogue entry, word form in the text) or None.
     Whole word or word ending ("Knoblauchzehen", "Hähnchenbrustfilets", "Bio-Eier")."""
     n = re.sub(r"\s+", " ", " " + re.sub(r"[^a-zäöüßàâáãçéèêëíìîïñóòôõúùûœæ\- ]", " ", name.lower()) + " ")
-    for _, key, canon, whole, end_date in _pattern():
+    patterns = _pattern(_german)
+    index, short = _INDEX[_german]
+    near = set(short)
+    for i in range(len(n) - 2):
+        near.update(index.get(n[i:i + 3], ()))
+    for _, key, canon, whole, end_date in (patterns[i] for i in sorted(near)):   # in the catalogue's order, as before
         t = whole.search(n) or (end_date.search(n) if end_date else None)
         if t:
             return canon, key, t.group(1)
@@ -406,10 +424,31 @@ def _cmp(z):
     return re.sub(r"[^a-zäöüß]", "", str(z).lower())
 
 
-def groups_insert(ingr, page):
+_RANGE = "\ue000"            # the mark of a range of amounts in _same_key: a character no text has (a private one)
+
+
+def _same_key(z):
+    """A line as the page and the stored recipe both write it: letters and digits only (“▢ 250 ml Rotwein”, “250 ml
+    Rotwein”), the amount kept."""
+    import unicodedata
+    # letters, their marks and digits of every script (“चना” is not “चीनी”), and , . / (“1,5 kg” is not “15 kg”)
+    # and a range of amounts (“1-2 Eier” is not “12 Eier”); a dash in the text (“- z. B. Rolle”) does not count
+    t = unicodedata.normalize("NFC", str(z).replace(_RANGE, "").lower())
+    # any dash between two numbers (Unicode “Pd”, and the minus sign) marks a range
+    t = re.sub(r"(?<=\d)\s*([^\w\s])\s*(?=\d)",
+               lambda m: _RANGE if unicodedata.category(m.group(1)) == "Pd" or m.group(1) == "−" else m.group(0), t)
+    return "".join(c for c in t if unicodedata.category(c)[0] in "LMN" or c in ",./" + _RANGE)
+
+
+def groups_insert(ingr, page, same=False):
     """Take the headings from the page (page: list with “## …”) over into the ingredients from the recipe data,
-    which know no groups themselves. If it does not work out unambiguously, the list stays as it is."""
+    which know no groups themselves. If it does not work out unambiguously, the list stays as it is.
+    same: only if every line is the page's, in its order – a stored recipe somebody changed by hand stays as it is."""
     if not page or any(is_heading(z) for z in ingr or []):
+        return ingr
+    # a stored recipe: exactly the page's lines, amounts included (a line added, changed or moved by hand: unchanged)
+    # the page's lines as they would be stored (LINE_MAX characters, as save_recipe keeps them)
+    if same and [_same_key(z) for z in ingr or []] != [_same_key(str(z)[:LINE_MAX]) for z in page if not is_heading(z)]:
         return ingr
     header = [(i, z) for i, z in enumerate(page) if is_heading(z)]
     if len(header) < 2 or len({z for _, z in header}) < len(header):
@@ -518,6 +557,10 @@ def _without_brackets(s):
     return "".join(out)
 
 
+# Spanish “para” ends a name like “for” – but “pan(es) para hot dog” is the name of the rolls
+_PARA = r"(?<!\b(?i:pan))(?<!\b(?i:panes)) para | para (?!(?i:hot[ -]?dog|perrito))"
+
+
 def split(line):
     """Split an ingredient line into amount, unit and name. Returns a list ("Salz und Pfeffer" = two)."""
     if is_heading(line):
@@ -566,7 +609,7 @@ def split(line):
         s = BEFORE_WORLD.sub("", s.strip())
     # remove brackets and additions
     s = _without_brackets(s)
-    s = re.split(r",| oder | or | zum | für (?!den)| for | to serve|" + _world.OR + "| para | pour | per servire| voor ", s)[0]
+    s = re.split(r",| oder | or | zum | für (?!den)| for | to serve|" + _world.OR + "|" + _PARA + "| pour | per servire| voor ", s)[0]
     s = re.sub(r"^(?:von|vom|der|die|das)\s+", "", s.strip(), flags=re.I)
     without = bool(WITHOUT_AMOUNT.search(raw))
     s = re.sub(r"\s+", " ", WITHOUT_AMOUNT.sub(" ", s)).strip(" .-")
@@ -583,6 +626,8 @@ def split(line):
     for t in parts:
         tr = catalog_hits(t)
         key, mz = (tr[0], tr[2] if len(tr[2]) > len(tr[0]) else None) if tr else (None, None)
+        if tr and tr[2] in _world.ROLLS:             # “4 broodjes”, “2 panini” are rolls, no loaves
+            key, mz = _world.ROLLS[tr[2]]
         if key == "paprika" and (unit in ("EL", "TL", "Prise", "Msp") or re.search(r"edelsüß|rosenscharf|pulver|geräuchert|scharf", raw, re.I)):
             key, mz = "paprikapulver", None          # paprika by the teaspoon is a spice, not a pod
         if key in ("paprika", "paprikapulver") and list_language() not in ("de", "nl") and not re.search(r"schote", raw, re.I):
@@ -640,11 +685,35 @@ def staple(name, extra=None):
     return False      # the pantry starts empty – everyone sets “always at home” themselves (the catalogue flag v is only a hint)
 
 
+# “Fresh shortly before” (shopping.py): what keeps only a few days – meat and fish, bread and rolls, salad, fresh herbs
+# and the short-lived dairy products (not butter, hard cheese or eggs)
+FRESH_KEYS = {"salat", "petersilie", "milch", "sahne", "joghurt", "quark", "frischkäse", "kräuterfrischkäse",
+              "ziegenfrischkäse", "mozzarella"}
+
+
+# “1 Bund frischer Thymian”: splitting drops “frisch”, the name is the dried herb – the line still says it is fresh
+_FRESH_WORD = re.compile(r"\b(?:frisch\w*|bund|zweige?|fresh|bunch|sprigs?)\b", re.I)
+
+
+def fresh(name, original=""):
+    """Does the ingredient keep only a few days? (original: the recipe line, for a fresh herb)"""
+    if name in _world.ROLL_NAMES:
+        return True
+    _pattern()
+    if (name or "") + " frisch" in WORD_TO_KEY and _FRESH_WORD.search(str(original or "")):
+        name += " frisch"                                    # “thymian frisch” is a fresh herb, “thymian” the dried one
+    key = name if name in K else WORD_TO_KEY.get(name) or VARIETY_BASE.get((name or "")[:80], "")   # “büffel-mozzarella”
+    e = K.get(key)
+    return e is not None and (e["a"] in (MEAT, BREAD) or e.get("base", key) in FRESH_KEYS)
+
+
 def section(name, remembered=None):
     """Catalogue -> remembered from the AI -> rule. “Sonstiges” (other) from the AI only counts if no rule matches."""
     e = entry(name) or entry(VARIETY_BASE.get((name or "")[:80], ""))
     if e:
         return e["a"]
+    if name in _world.ROLL_NAMES:
+        return BREAD
     g = (remembered or {}).get(name)
     if g and g != ELSE:
         return g
@@ -962,7 +1031,7 @@ _TIP = re.compile(r"^\W{0,3}(?:tipp?s?|hinweis|consejos?|astuces?|consigli[oi]?|
 _WISH = re.compile(r"^\W*(?:(?:ich|wir) wünsche|viel (?:spaß|freude)|lass(?:t)? (?:es )?(?:dir|euch)\b.*\bschmecken|(?:i|we) hope you (?:enjoy|like)|"
                    # short wishes only as the whole sentence (“Happy cooking, and remove the bay leaf …” is cooking text)
                    r"(?:enjoy(?:\s+(?:your meal|it))?|happy cooking|guten appetit|bon appétit|bonne dégustation|buen provecho|"
-                   r"buon appetito|eet smakelijk|smakelijk eten)\s*[.!]?\s*$)", re.I)
+                   r"buon appetito|eet smakelijk|smakelijk eten)\s*(?:[.!]\s*)?$)", re.I)       # no nested spaces to backtrack (F4)
 _WISH_MAX = 250          # a longer step is still cooking text, even if it ends with a wish
 
 
@@ -988,7 +1057,10 @@ _WISH_END = re.compile(r"(?:guten appetit|viel (?:spaß|freude)(?:\s+beim\s+\w+)
 _SRC_LOOK = r"(?:schau(?:e|t|en)?|sieh(?:e|t)?|guck(?:e|t)?|watch|see|check\s+out|regarde[sz]?|voir|mira|guarda|bekijk|kijk)"
 _SRC_FILL = (r"(?:dir|euch|sie|das|die|den|dem|the|our|my|this|these|those|le|la|les|el|los|las|il|lo|gli|de|het|"
              r"unser\w*|mein\w*|nuestr\w*|notre|nos|nostr\w*|onze|mijn|auch|also|gerne|unbedingt|mal|einfach)")
-_SRC_MEDIA = r"[\w-]*(?:video|fotos?|photos?|bilder|blog|beitrag|post|artikel|article|articolo|art[íi]culo)[\w-]*"
+# one whole word holding a media word – matched one way only (a lookahead, then the word taken whole): "fotofotofoto"
+# could otherwise match in as many ways as it holds media words, and a row of them in exponentially many (scan
+# 2026-12-19 F2)
+_SRC_MEDIA = r"(?=[\w-]*?(?:video|fotos?|photos?|bilder|blog|beitrag|post|artikel|article|articolo|art[íi]culo))[\w-]++"
 _SRC_PLACE = (r"(?:(?:oben|unten|above|below|ci-dessus|ci-dessous|arriba|abajo|sopra|sotto|hierboven|hieronder)"
               r"(?:\s+(?:im|in the|on the|on my|dans l'|en el|nel|in het|op de|op mijn)\s*" + _SRC_MEDIA + r")?|"
               r"(?:im|in the|on the|on my|auf dem|auf meinem|dans l'|en el|nel|in het|op de|op mijn)\s*" + _SRC_MEDIA + r")")
@@ -1003,7 +1075,7 @@ def _source_hint(s):
     text = _TIP.sub("", s, count=1).strip()
     sentences = [x.strip().lstrip("*-• ") for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()]
     return 0 < len(s) <= _WISH_MAX and not _TO_DO.search(s) and not re.search(r"\d", s) and all(   # no amount, time, temperature
-        _SOURCE_POINTER.fullmatch(x) and len(re.findall(r"\w+", x)) <= 14 for x in sentences)
+        len(re.findall(r"\w+", x)) <= 14 and _SOURCE_POINTER.fullmatch(x) for x in sentences)
 
 
 def _kinds(steps, keep=()):
@@ -1021,16 +1093,23 @@ def _kinds(steps, keep=()):
     if "step" not in kinds:                         # only pointers (and tips): they stay steps – something to show
         return ["step" for _ in steps]
     for i in range(len(steps) - 1, 0, -1):          # wishes only at the end, and never the only step
-        if kinds[i] == "tip":
+        if kinds[i] == "tip" or i in pointers:      # a page pointer after the wish (“Recipe: example.org”) is no cooking
             continue
+        if kinds[i] != "step" or len(steps[i]) > _WISH_MAX:      # long: cooking text – the patterns never see it (F4)
+            break
         sentences = [x for x in re.split(r"(?<=[.!?])\s+", steps[i].strip()) if x]     # only wishes in it, no cooking
         wishes = sentences and all(_WISH.search(x) and _WISH_END.search(x) and not _WISH_AND_MORE.search(x) for x in sentences)
-        if kinds[i] == "step" and len(steps[i]) <= _WISH_MAX and wishes \
-                and not _TO_DO.search(steps[i]) and "step" in kinds[:i] and i not in keep:
+        if wishes and not _TO_DO.search(steps[i]) and "step" in kinds[:i] and i not in keep:
             kinds[i] = "wish"
             continue
         break
     return kinds
+
+
+def after_steps(steps, rest):
+    """What stands behind the last step, without closing wishes (“Guten Appetit! 😊”): it may be something to do, so it is kept."""
+    kinds = _kinds([*steps, *(re.sub(r"[^\w\s.!?)]{1,10}\s*$", "", z).strip() or z for z in rest)])[len(steps):]
+    return [z for z, k in zip(rest, kinds, strict=True) if k != "wish"]
 
 
 def _trivia_at(last):
@@ -1159,6 +1238,8 @@ def _without_dish_name(text, name):
 
 
 MAPPING_WORK = 200_000             # fits() calls one step mapping may make
+COMPONENTS_TEXT = 60_000           # characters of all steps step_components reads (a real recipe: some 10,000)
+MIXTURE_WORDS = 500                # different “…-Teig”/“…-Masse” words one step mapping searches the list for
 
 
 def step_mapping(ingredients_list, steps, title=""):
@@ -1225,8 +1306,15 @@ def step_mapping(ingredients_list, steps, title=""):
 
     listed = " ".join(str(z).lower()[:500] for z in ingredients_list if not is_heading(z))
 
+    looked: dict[str, bool] = {}
+
     def mixture(m):                    # “Nuss-Nougat-Creme” as a listed ingredient stays
-        return m.group(0) if m.group(0) in listed else " "
+        # each word searched in the list once, and only so many different ones per recipe: every search reads the whole
+        # list (scan 2026-12-19 F9) – one past them counts as not listed
+        w = m.group(0)
+        if w not in looked:
+            looked[w] = len(looked) < MIXTURE_WORDS and w in listed
+        return w if looked[w] else " "
 
     res = []
     for s in steps:
@@ -1251,6 +1339,10 @@ _MADE = ("marinade", "soße", "sosse", "sauce", "dressing", "teig", "füllung", 
          "composto", "pastella", "marinada", "masa", "relleno", "glaseado", "mezcla", "aliño", "saus", "deeg", "vulling",
          "glazuur", "mengsel", "beslag")
 # a mixture is made again and again (“die Eier-Mischung”, later “die Mischung”): the last one is meant, not the first
+_MADE_ENDS: dict[int, dict[str, tuple[int, str, str]]] = {}     # length -> ending -> (rank, component, inflection)
+for _r, (_m, _end) in enumerate((m, e) for m in _MADE for e in ("", "s", "n", "en")):
+    _MADE_ENDS.setdefault(len(_m + _end), {}).setdefault(_m + _end, (_r, _m, _end))
+_MADE_LENGTHS = sorted(_MADE_ENDS)
 _MIXES = {"mischung", "mixture", "mélange", "mezcla", "mengsel", "composto"}
 # words in front that are no part of a name (“Fleisch und Marinade”, “in der Sauce”)
 _NO_NAME = {"und", "oder", "mit", "von", "vom", "zum", "zur", "für", "der", "die", "das", "den", "dem", "des", "ein", "eine",
@@ -1271,11 +1363,13 @@ def _made_in(word):
     (“marinade”, “joghurtmarinade”) for a compound – “Tomatensauce” and “Käsesauce” are two sauces. None if none."""
     if _NOT_MADE.search(word):
         return None
-    for m in _MADE:
-        for end in ("", "s", "n", "en"):                 # “Joghurtmarinaden” is the “Joghurtmarinade”
-            if word.endswith(m + end):
-                return m, word[:len(word) - len(end)]
-    return None
+    # “Joghurtmarinaden” is the “Joghurtmarinade”: the word's last letters looked up – a few look-ups a word instead of
+    # 180 comparisons, the first of _MADE winning as before (scan 2026-12-19 F10)
+    best = min((_MADE_ENDS[n][word[-n:]] for n in _MADE_LENGTHS if word[-n:] in _MADE_ENDS[n]), default=None)
+    if best is None:
+        return None
+    _rank, m, end = best
+    return m, word[:len(word) - len(end)]
 
 
 def _components_of(text, starts):
@@ -1319,8 +1413,16 @@ def step_components(ingredients_list, steps):
     first: dict[str, tuple[int, str]] = {}
     kinds: dict[str, list[str]] = {}
     out: list[list[dict]] = []
+    budget = COMPONENTS_TEXT
     for j, text in enumerate(steps or []):
-        here, seen = [], set()
+        here: list[dict] = []
+        seen: set[str] = set()
+        # all steps together are read up to a limit: split into many short parts a long step would multiply the
+        # 5,000-character limit of one part (scan 2026-12-19 F10)
+        budget -= min(len(str(text)), 5000)
+        if budget < 0:
+            out.append(here)
+            continue
         for kind, key, name in _components_of(text, starts):
             if key in bought:
                 used_bought.add(kind)

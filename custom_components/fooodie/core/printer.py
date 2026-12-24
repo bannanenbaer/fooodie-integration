@@ -21,6 +21,7 @@ import socket
 import struct
 import threading
 import time
+import urllib.error
 import urllib.request
 
 IPP_PORT, RAW_PORT = 631, 9100
@@ -28,7 +29,8 @@ _HOST = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 
 
 class Error(Exception):
-    """kind: "address" (not valid / not in the home network), "off" (no answer), "format", "refused" or "" (other)."""
+    """kind: "address" (not valid / not in the home network), "off" (no answer), "format", "refused", "unclear" (the job
+    went out, the answer broke off – it may be printing) or "" (other)."""
 
     def __init__(self, text, kind=""):
         super().__init__(text)
@@ -53,17 +55,50 @@ _HASSIO = ipaddress.ip_network("172.30.32.0/23")
 
 
 def _private(host):
-    """Only printers in the home network: the address must resolve to a private or link-local address."""
+    """Only printers in the home network: the addresses the name resolves to that are private or link-local; public ones
+    are skipped (a dual-stack printer with a global IPv6 address), an internal one (loopback, 0.0.0.0, the HA app
+    network) refuses the name outright. -> the checked addresses in the resolver's order, each as it is connected to (an IPv4-mapped one as IPv4, a
+    link-local IPv6 one with its zone): every connection goes to one of them, the name is never resolved again (F33)."""
     try:
         infos = socket.getaddrinfo(host, None)
     except OSError as e:
         raise Error("printer not found: %s" % host, "address") from e
+    out: list[str] = []
     for info in infos:
-        ip = ipaddress.ip_address(str(info[4][0]).split("%")[0])
+        raw = str(info[4][0])
+        ip = ipaddress.ip_address(raw.split("%")[0])
+        if ip.version == 6 and ip.ipv4_mapped:       # ::ffff:172.30.32.2 reaches 172.30.32.2: check that (F34)
+            ip = ip.ipv4_mapped
         # never 0.0.0.0 (reaches the own container) and never the HA-internal app network (Supervisor, HA, other apps)
-        if not (ip.is_private or ip.is_link_local) or ip.is_loopback or ip.is_unspecified or ip in _HASSIO:
+        if ip.is_loopback or ip.is_unspecified or ip in _HASSIO:
             raise Error("only printers in the home network", "address")
-    return infos[0][4][0]
+        if not (ip.is_private or ip.is_link_local):  # public: never connected to – only the checked addresses are
+            continue
+        addr = str(ip)
+        if ip.version == 6 and "%" in raw:           # the zone as the resolver wrote it (“fe80::1%eth0”)
+            addr = raw
+        elif ip.version == 6 and len(info[4]) > 3 and info[4][3]:
+            addr = "%s%%%d" % (ip, info[4][3])       # the zone as a number (“fe80::1%2”): needed to reach link-local
+        if addr not in out:
+            out.append(addr)
+    if not out:                                      # only public addresses: not a printer in the home network
+        raise Error("only printers in the home network", "address")
+    return out
+
+
+def _connect(addrs, port, timeout, deadline=None):
+    """A socket to the first checked address that answers – as a name's own lookup tries one after another; with a
+    deadline (time.monotonic) no attempt runs past it."""
+    error = OSError("printer has no address")
+    for addr in addrs:
+        left = timeout if deadline is None else min(timeout, deadline - time.monotonic())
+        if left <= 0:
+            raise TimeoutError("printer answer too slow")
+        try:
+            return socket.create_connection((addr, port), left)
+        except OSError as e:
+            error = e
+    raise error
 
 
 # ---------------------------------------------------------------- documents
@@ -169,7 +204,7 @@ def _ipp_request(op, uri, extra=b"", fmt=None, job=None):
 def _ipp_parse(body):
     """-> (status, {name: [values as str]}) – enough for printer-make-and-model and document-format-supported."""
     if len(body) < 8:
-        raise Error("no IPP answer")
+        raise Error("no IPP answer", "refused")
     status = struct.unpack(">H", body[2:4])[0]
     attrs: dict[str, list[str]] = {}
     i, last = 8, None
@@ -208,12 +243,22 @@ class _WatchedConnection(http.client.HTTPConnection):
     """Hands its socket to _ipp's watchdog as soon as it is connected. urllib lets go of the connection's socket once
     the headers are in, but the answer goes on reading from it – so the watchdog keeps the socket itself."""
     def connect(self):
-        super().connect()
         holder = getattr(_watched, "holder", None)
+        addrs = holder.get("addrs") if holder is not None else None
+        if addrs:                               # the addresses _private checked, not a new lookup of the name (F33)
+            self.sock = _connect(addrs, self.port, self.timeout, holder["deadline"] if holder else None)
+            try:                                # as super().connect() does: IPP requests are small writes
+                self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:                     # not TCP (or not supported): only slower
+                pass
+        else:
+            super().connect()
         if holder is not None:
             holder["sock"] = self.sock
-            if holder.get("cut"):               # the deadline passed while connecting
+            if holder.get("cut"):               # the deadline passed while connecting: nothing was sent, not reached
                 _cut(holder)
+                del holder["sock"]
+                raise TimeoutError("printer answer too slow")
 
 
 class _Watched(urllib.request.HTTPHandler):
@@ -230,16 +275,28 @@ def _cut(holder):
         pass
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect, _Watched)
+def _opener():
+    """No proxy, whatever the environment says: the printer is in the home network, and the connection must reach the
+    checked address itself."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect, _Watched)
+
+
+_OPENER = _opener()
 MAX_ANSWER = 256 * 1024
 
 
-def _ipp(host, port, path, data, timeout=20):
-    url = "http://%s:%d%s" % (host if ":" not in host else "[%s]" % host, port, path)
+def _bracket(host):
+    return host if ":" not in host else "[%s]" % host
+
+
+def _ipp(host, port, path, data, timeout=20, addrs=None):
+    """addrs: the addresses _private checked – the connection goes there instead of resolving host again (F33); the
+    URL and its Host header keep the printer's name."""
+    url = "http://%s:%d%s" % (_bracket(host), port, path)
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/ipp"}, method="POST")
     deadline = time.monotonic() + timeout * 2
     # one deadline for the whole answer: a printer that drips one byte at a time is cut off (F27)
-    holder: dict = {}
+    holder: dict = {"addrs": addrs, "deadline": deadline}
     _watched.holder = holder
     watch = threading.Timer(timeout * 2, _cut, (holder,))
     watch.daemon = True
@@ -254,12 +311,19 @@ def _ipp(host, port, path, data, timeout=20):
                 if not part:
                     if holder.get("cut"):          # the watchdog's cut ends a read with nothing on Linux: no answer
                         raise Error("printer answer too slow or too long")
+                    missing = getattr(r, "length", None)       # read1 ends quietly when Content-Length is not reached
+                    if missing:
+                        raise http.client.IncompleteRead(buf, missing)
                     return _ipp_parse(buf)
                 buf += part
             raise Error("printer answer too slow or too long")
     except (OSError, http.client.HTTPException) as e:
-        if holder.get("cut"):
+        unreached = holder.get("sock") is None and isinstance(e, urllib.error.URLError)      # nothing was sent
+        if holder.get("cut") and not unreached:
             raise Error("printer answer too slow or too long") from e
+        if not unreached and isinstance(e, urllib.error.URLError) and isinstance(e.reason, OSError):
+            # connected, then gone while sending: no “not reached” (urllib wraps both alike)
+            raise Error("connection broke off: %s" % e.reason) from e
         raise
     finally:
         watch.cancel()
@@ -275,16 +339,25 @@ _ASKED = ("document-format-supported", "printer-name", "pwg-raster-document-reso
           "pwg-raster-document-sheet-back")
 
 
-def ipp_info(host, port=IPP_PORT, path=None, timeout=4):
+def ipp_info(host, port=IPP_PORT, path=None, timeout=4, addrs=None, refusals=None):
     """Name and accepted formats of an IPP printer -> {"name", "formats", "path", "pwg_resolutions", "pwg_types", "urf"}
-    or None."""
+    or None. addrs: see _ipp. refusals: a list that takes the errors it answered with (it is on, but refuses)."""
+    refusals = [] if refusals is None else refusals
     want = _attr(0x44, "requested-attributes", "printer-make-and-model")
     for extra in _ASKED:
         want += struct.pack(">BH", 0x44, 0) + struct.pack(">H", len(extra)) + extra.encode()
     for p in _ipp_paths(path):
         try:
-            status, attrs = _ipp(host, port, p, _ipp_request(0x000B, "ipp://%s:%d%s" % (host, port, p), want), timeout)
-        except (Error, OSError, http.client.HTTPException, struct.error, ValueError):  # next path
+            status, attrs = _ipp(host, port, p, _ipp_request(0x000B, "ipp://%s:%d%s" % (host, port, p), want), timeout, addrs)
+        except urllib.error.HTTPError as e:
+            refusals.append("HTTP %s" % e.code)
+            continue
+        except (Error, OSError) as e:              # no connection, hung up without a word, too slow: next path
+            if getattr(e, "kind", ""):
+                refusals.append(str(e))
+            continue
+        except (http.client.HTTPException, struct.error, ValueError):     # it is on, but what it said is no answer
+            refusals.append("answer not understood")
             continue
         if status < 0x0100:
             name = (attrs.get("printer-make-and-model") or attrs.get("printer-name") or [""])[0]
@@ -293,19 +366,27 @@ def ipp_info(host, port=IPP_PORT, path=None, timeout=4):
                     "pwg_types": attrs.get("pwg-raster-document-type-supported") or [], "urf": attrs.get("urf-supported") or [],
                     "color_modes": attrs.get("print-color-mode-supported") or [], "sides": attrs.get("sides-supported") or [],
                     "sheet_back": (attrs.get("pwg-raster-document-sheet-back") or ["normal"])[0]}
+        refusals.append("IPP status 0x%04x" % status)
     return None
 
 
 UEL = b"\x1b%-12345X"            # PJL "universal exit language": what follows runs as printer commands
 
 
-def _send_raw(host, port, data, timeout=20):
+def _send_raw(addrs, port, data, timeout=20):
     # on port 9100 the printer reads the document as a byte stream: a UEL inside (e.g. in a picture's comment)
     # would end the document and run what follows as PJL/PostScript (F8)
     if UEL in data:
         raise Error("document contains printer commands", "format")
-    with socket.create_connection((host, port), timeout=timeout) as s:
-        s.sendall(data)
+    try:
+        conn = _connect(addrs, port, timeout, deadline=time.monotonic() + timeout)      # all addresses together: one timeout
+    except OSError as e:
+        raise Error("printer does not answer on port 9100", "off") from e
+    with conn as s:
+        try:
+            s.sendall(data)
+        except OSError as e:           # it may print while it receives: pages may be out already
+            raise Error("connection broke off while sending: %s" % e, "unclear") from e
 
 
 # ---------------------------------------------------------------- raster (PWG 5102.4 and Apple URF – the same run coding)
@@ -450,15 +531,15 @@ class Document:
 def send(address, doc):
     """Print doc on the printer at address -> how it was sent ("ipp-pdf", "ipp-ps", "ipp-pwg", "ipp-urf", "raw-ps", "raw-pdf")."""
     host, port, path = parse(address)
-    _private(host)
+    addrs = _private(host)                   # every connection goes to one of these checked addresses (F33)
     if port == RAW_PORT:                     # the address names port 9100: its printer understands PostScript or PDF
-        try:
-            _send_raw(host, RAW_PORT, doc.ps() if doc.ps else doc.pdf())
-        except OSError as e:
-            raise Error("printer does not answer on port 9100", "off") from e
+        _send_raw(addrs, RAW_PORT, doc.ps() if doc.ps else doc.pdf())
         return "raw-ps" if doc.ps else "raw-pdf"
     port = port or IPP_PORT
-    info = ipp_info(host, port, path)
+    refusals: list[str] = []
+    info = ipp_info(host, port, path, addrs=addrs, refusals=refusals)
+    if not info and refusals:                # it is on and answered with an error
+        raise Error("asked what it can print: %s" % ", ".join(dict.fromkeys(refusals)), "refused")
     if not info:
         raise Error("no answer on IPP port %d" % port, "off")
     fmt, how = choose_format(info, bool(doc.ps))
@@ -482,10 +563,18 @@ def send(address, doc):
             data = urf_raster(pictures, how["dpi"], how["color"], duplex)
         way = "ipp-pwg" if fmt == "image/pwg-raster" else "ipp-urf"
     p = info["path"]
+    request = _ipp_request(0x0002, "ipp://%s:%d%s" % (host, port, p), fmt=fmt, job=job) + data
     try:
-        status, _ = _ipp(host, port, p, _ipp_request(0x0002, "ipp://%s:%d%s" % (host, port, p), fmt=fmt, job=job) + data, timeout=60)
-    except OSError as e:                     # switched off or gone while sending (URLError, timeout, reset)
-        raise Error("no answer while sending: %s" % e, "off") from e
+        status, _ = _ipp(host, port, p, request, timeout=60, addrs=addrs)
+    except urllib.error.HTTPError as e:      # it answered with an HTTP error: refused
+        raise Error("HTTP %s" % e.code, "refused") from e
+    except urllib.error.URLError as e:       # not connected: off
+        raise Error("not reached: %s" % e.reason, "off") from e
+    except (Error, OSError, http.client.HTTPException, struct.error, ValueError) as e:
+        # the job went out in part (a printer may print while it receives) or whole, the answer broke off, came garbled
+        # or too late (closed without a status line, reset, Content-Length not reached, cut by the deadline): it may be
+        # printing – said so, never sent again (Codex 22)
+        raise Error("answer broke off: %s" % (str(e) or e.__class__.__name__), "unclear") from e
     if status >= 0x0100:
         raise Error("IPP status 0x%04x" % status, "refused")
     return way

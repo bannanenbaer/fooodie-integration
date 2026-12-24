@@ -79,8 +79,11 @@ def setup():
         db.run("INSERT OR REPLACE INTO remembered VALUES (?,?,?)", *_BRAND, "true")
 
 
-def items():
-    setup()
+def items(prepare=True):
+    """The activities in their order. prepare=False: setup() already done – inside a db.transaction, where taking
+    _lock after db's lock would deadlock against a caller that takes them the other way round."""
+    if prepare:
+        setup()
     res = []
     for a in db.rows("""SELECT a.*, r.image FROM activities a LEFT JOIN recipes r ON r.id=a.recipe_id
                         ORDER BY a.position, a.id"""):
@@ -103,16 +106,45 @@ def _frequency(x):
     return min(FREQUENCY, key=lambda h: abs(h - x))
 
 
-def save(entries):
+def revision():
+    """The list as it is now, in one short text: a save made from an older one would overwrite another admin's edit."""
+    import hashlib
+    rows = db.rows("SELECT id, name, emoji, frequency, weekdays, position FROM activities ORDER BY id")
+    return hashlib.sha256(repr([tuple(r.values()) for r in rows]).encode()).hexdigest()[:16]
+
+
+def save(entries, rev=None):
     """Save the whole list (order as given). Missing activities are taken off the list;
-    their placeholder stays so that old days in the plan are still shown correctly."""
+    their placeholder stays so that old days in the plan are still shown correctly. rev: the revision the editor read –
+    changed meanwhile (another admin): nothing is saved, the list as it is now comes back with “conflict” (without
+    one – an older card – saved as before)."""
     if not isinstance(entries, list) or len(entries) > 20:
         raise ValueError(_("At most 20 activities."))
     setup()
-    present = {a["id"]: a for a in db.rows("SELECT * FROM activities")}
-    keep = set()
+    clean = _checked(entries)
+    with db.transaction():          # the revision compared, the list written and read back as one
+        if rev is not None and rev != revision():
+            return dict(_listing(), conflict=True)
+        _write(clean)
+        return _listing()
+
+
+def listing():
+    """The list with its revision, read as one (a save in between cannot pair an old list with a new revision)."""
+    setup()                         # before the transaction: _lock first, then db's (as every other caller)
+    with db.transaction():
+        return _listing()
+
+
+def _listing():
+    return {"activities": items(prepare=False), "frequency": frequency_names(), "revision": revision()}
+
+
+def _checked(entries):
+    """Every entry checked before anything is written: a list with an invalid entry changes nothing."""
     names = set()
-    for i, e in enumerate(entries):
+    clean = []
+    for e in entries:
         if not isinstance(e, dict):
             raise ValueError(_("Invalid activity."))
         name = re.sub(r"\s+", " ", str(e.get("name") or "")).strip()[:60]
@@ -121,10 +153,19 @@ def save(entries):
         if name.lower() in names:
             raise ValueError(_("“%s” appears twice.") % name)
         names.add(name.lower())
-        emoji = str(e.get("emoji") or "").strip()[:8]
-        days = [t for t in DAYS if t in (e.get("weekdays") or [])] or list(DAYS)
-        h = _frequency(e.get("frequency", 0))
-        aid = e.get("id")
+        wd, aid = e.get("weekdays"), e.get("id")
+        wd = [] if wd is None else wd  # only a missing list means "every day"; false, 0, "" or {} are refused below
+        if not isinstance(wd, list) or (aid is not None and (isinstance(aid, bool) or not isinstance(aid, int))):
+            raise ValueError(_("Invalid activity."))
+        days = [t for t in DAYS if t in wd] or list(DAYS)
+        clean.append((aid, name, str(e.get("emoji") or "").strip()[:8], days, _frequency(e.get("frequency", 0))))
+    return clean
+
+
+def _write(clean):
+    present = {a["id"]: a for a in db.rows("SELECT * FROM activities")}
+    keep = set()
+    for i, (aid, name, emoji, days, h) in enumerate(clean):
         if aid in present:
             a = present[aid]
             rid = _placeholder(name, a["recipe_id"] if db.one("SELECT 1 FROM recipes WHERE id=?", a["recipe_id"]) else None)
@@ -141,7 +182,6 @@ def save(entries):
     for aid in present:
         if aid not in keep:
             db.run("DELETE FROM activities WHERE id=?", aid)
-    return {"activities": items(), "frequency": frequency_names()}
 
 
 def frequency_names():

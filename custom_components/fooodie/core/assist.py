@@ -311,7 +311,9 @@ def ui_cooking(who, data):
     return {"ok": True}
 
 
-def cook(device, dish, day, code, person=None):
+def cook(device, dish, day, code, person=None, only_own=False):
+    """only_own: a speaker who may only view does not replace another person's voice session on the same speaker
+    (as in step, scan 2026-12-19 F28)."""
     r = _as_shown(_recipe_off(dish, day, code))
     if not r.get("steps"):
         return _("No steps are saved for %s.") % _speakable(r["title"])
@@ -319,6 +321,8 @@ def cook(device, dish, day, code, person=None):
         now = time.time()
         for k in [k for k, v in _cook.items() if now - v["ts"] > COOK_APPLIES]:
             _cook.pop(k, None)                     # old sessions of devices that never came back
+        if only_own and device in _cook and _cook[device].get("who") != person:
+            raise Error(_("You can only look things up in Fooodie, not change them."))
         while len(_cook) >= 50:                   # a household has a few speakers, not thousands
             _cook.pop(min(_cook, key=lambda k: _cook[k]["ts"]), None)
         _cook[device] = {"recipe_id": r["id"], "step": 0, "ts": now, "who": person}
@@ -410,6 +414,9 @@ def shopping(day, code, fill):
     r = _dish_at(d)
     if not r:
         return _("Nothing is planned for %s yet – there's nothing to put on the list.") % _day_text(d, True)
+    from . import shopping
+    if d.isoformat() in shopping.home_dates():        # marked “everything at home”: the list leaves the day out
+        return _("Everything for %s (%s) is marked as at home – nothing to put on the list.") % (_speakable(r["title"]), _day_text(d))
     res = fill(d.isoformat())
     return _("The ingredients for %s (%s) are on the shopping list – %d items now.") % (_speakable(r["title"]), _day_text(d), res.get("entries", 0))
 
@@ -556,7 +563,7 @@ def answer(d, fill, speaker=None, changed=None):
         elif a == "ingredients":
             s = ingredients(dish, day, code)
         elif a == "cook":
-            s = cook(device, dish, day, code, own)
+            s = cook(device, dish, day, code, own, only_own=kind == "read")
         elif a in ("next", "back", "retry", "end"):
             s = step(device, a, own, only_own=kind == "read")
         elif a == "shopping":
@@ -571,7 +578,7 @@ def answer(d, fill, speaker=None, changed=None):
             s = ballot(person, dish, day, {"vote_for": "yes", "vote_against": "no"}.get(a, a), code)
         if before is not None and _planning_state() != before:
             changed.append(a)            # suggestions or votes really changed (planning a suggested dish again does not)
-    except (Error, plan.Error) as e:
+    except (Error, plan.Error, plan.Unavailable) as e:      # “… please try again in a moment” is said, too
         s = str(e)
     return {"answer": s}
 
@@ -628,7 +635,13 @@ def _ai_generate(code, question=None):
     """Create sentences and day words for an AI language; only what passed the check is saved."""
     from . import ai
     from . import translation
-    question = question or (lambda p: ai.question_json(p)[0])
+
+    def check(a):
+        try:
+            _sentences(a)
+        except Error as e:
+            raise ai.Unusable(str(e)) from e
+    question = question or (lambda p: ai.question_json(p, check=check)[0])
     prompt = ("Translate these voice commands for the Home Assistant voice assistant from English into %s. They use Home Assistant's "
               "sentence template syntax: [optional words], (alternative|words), {slot}. Keep the syntax and keep every {slot} name exactly "
               "({day} = a day, {dish} = a dish, {ingredient} = an ingredient); never put two {slots} directly next to each other; "
@@ -638,21 +651,29 @@ def _ai_generate(code, question=None):
               "day_after_tomorrow, yesterday, next, [monday … sunday]]}.\n%s"
               % (translation.name(code), json.dumps(S.SENTENCES["en"], ensure_ascii=False)))
     a = question(prompt)
+    good = _sentences(a)
+    os.makedirs(os.path.dirname(_ai_file(code)), exist_ok=True)
+    with io.open(_ai_file(code), "w", encoding="utf-8") as f:
+        json.dump({"sentences": good, "days": a["days"], "ts": time.time()}, f, ensure_ascii=False, indent=0)
+    return good
+
+
+def _sentences(a):
+    """The sentences of an AI's answer that passed the check; Error if there are too few or no day words."""
     if not isinstance(a, dict) or not S.check_days(a.get("days")):
         raise Error("AI answer unusable (day words)")
     good = {}
+    given = a.get("sentences")
+    given = given if isinstance(given, dict) else {}
     for k in S.INTENTS:
         templates = S.SENTENCES["en"][k]
         space = set().union(*[set(S.PLACEHOLDER.findall(v)) for v in templates])
-        items = [x.strip() for x in (a.get("sentences") or {}).get(k) or [] if isinstance(x, str)]
+        items = [x.strip() for x in given.get(k) or [] if isinstance(x, str)]
         items = [x for x in items if not S.check_sentence(x) and set(S.PLACEHOLDER.findall(x)) <= space]
         if items:
             good[k] = items[:8]
     if len(good) < len(S.INTENTS) * 2 // 3:
         raise Error("AI answer unusable (too few sentences)")
-    os.makedirs(os.path.dirname(_ai_file(code)), exist_ok=True)
-    with io.open(_ai_file(code), "w", encoding="utf-8") as f:
-        json.dump({"sentences": good, "days": a["days"], "ts": time.time()}, f, ensure_ascii=False, indent=0)
     return good
 
 

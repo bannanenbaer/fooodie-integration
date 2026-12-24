@@ -5,8 +5,10 @@
 
 """SQLite database of the service (one file under /data)."""
 import contextlib
+import datetime as dt
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -20,7 +22,7 @@ _con = None
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS recipes (
-  id INTEGER PRIMARY KEY, title TEXT NOT NULL, source TEXT, image INTEGER DEFAULT 0, servings INTEGER,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, source TEXT, image INTEGER DEFAULT 0, servings INTEGER,
   minutes INTEGER, ingredients TEXT DEFAULT '[]', steps TEXT DEFAULT '[]',
   status TEXT DEFAULT 'ok',            -- ok | preview | without_source | import_error
   origin TEXT, hint TEXT, created REAL, mealie_slug TEXT
@@ -29,6 +31,12 @@ CREATE TABLE IF NOT EXISTS ratings (recipe_id INTEGER, who TEXT, date TEXT, star
                                         PRIMARY KEY (recipe_id, who, date));
 CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY, who TEXT, kind TEXT, value TEXT, ts REAL);   -- value encrypted
 CREATE TABLE IF NOT EXISTS reminded (kind TEXT, date TEXT, PRIMARY KEY (kind, date));
+CREATE TABLE IF NOT EXISTS bought (name TEXT PRIMARY KEY, amount REAL, unit TEXT, day TEXT, until TEXT);
+CREATE TABLE IF NOT EXISTS list_open (text TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS list_skip (text TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS list_done (text TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS scan_recent (ingredient TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS left_out (date TEXT, recipe_id INTEGER, name TEXT, PRIMARY KEY (date, recipe_id, name));
 CREATE TABLE IF NOT EXISTS courses (id INTEGER PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL, recipe_id INTEGER,
                                    text TEXT, who TEXT, ts REAL);   -- menu: starter, side, dessert for the day's dish
 CREATE TABLE IF NOT EXISTS activities (id INTEGER PRIMARY KEY, name TEXT NOT NULL, emoji TEXT, recipe_id INTEGER,
@@ -73,6 +81,12 @@ CREATE TABLE IF NOT EXISTS filter (id INTEGER PRIMARY KEY, name TEXT NOT NULL, d
                                    position INTEGER, preselected INTEGER DEFAULT 0, changed REAL, rule_old TEXT);
 CREATE TABLE IF NOT EXISTS recipe_tags (recipe_id INTEGER, filter_id INTEGER, fits INTEGER, source TEXT, ts REAL,
                                         PRIMARY KEY (recipe_id, filter_id));
+-- “fresh shortly before”: fresh lines of a meal held back from the list until a few days before it (shopping.py)
+-- lang: the list language the name was split in (the job splits the recipe in it again, not in the app's default)
+CREATE TABLE IF NOT EXISTS fresh_later (date TEXT, recipe_id INTEGER, name TEXT, title TEXT, ts REAL, lang TEXT,
+                                        PRIMARY KEY (date, recipe_id, name));
+-- “whole day at home”: everything for the day's meals is there, the shopping list leaves the day out (shopping.py)
+CREATE TABLE IF NOT EXISTS home_days (date TEXT PRIMARY KEY, what TEXT, who TEXT, ts REAL);   -- what: the meals marked
 CREATE TABLE IF NOT EXISTS imports (
   id INTEGER PRIMARY KEY, url TEXT, who TEXT, status TEXT, recipe_id INTEGER, error TEXT, ts REAL, auto INTEGER DEFAULT 0,
   text TEXT
@@ -90,17 +104,30 @@ CREATE INDEX IF NOT EXISTS recipes_status ON recipes (status);
 
 
 def con():
+    if _con is not None:
+        return _con
+    with _lock:                 # two threads at the start: one opens and migrates, the other takes that connection
+        return _con or _open()
+
+
+def _open():
     global _con
-    if _con is None:
-        os.makedirs(os.path.dirname(PATH) or ".", exist_ok=True)
-        _con = sqlite3.connect(PATH, check_same_thread=False, isolation_level=None)
-        _con.row_factory = sqlite3.Row
-        _con.execute("PRAGMA journal_mode=WAL")
-        migrate.database(_con, PATH)
-        _con.executescript(SCHEMA)
-        _upgrade(_con)
-        migrate.old_key_hashes(_con)
-    return _con
+    os.makedirs(os.path.dirname(PATH) or ".", exist_ok=True)
+    c = sqlite3.connect(PATH, check_same_thread=False, isolation_level=None)
+    try:
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA journal_mode=WAL")
+        migrate.database(c, PATH)
+        c.executescript(SCHEMA)
+        _upgrade(c)
+        migrate.old_key_hashes(c)
+    except BaseException:
+        # kept only once it is up to date: after a failed start (database busy, disk full) the next call starts
+        # again, instead of going on with a connection that may still hold an open transaction
+        c.close()
+        raise
+    _con = c
+    return c
 
 
 def _upgrade(c):
@@ -124,11 +151,132 @@ def _upgrade(c):
             c.execute("ALTER TABLE recipes ADD COLUMN %s TEXT" % s)   # classification: rule | ai | manual | search
     if "groups_checked" not in columns:                       # 1.17.0: subheadings fetched from the source
         c.execute("ALTER TABLE recipes ADD COLUMN groups_checked INTEGER")
+    if "ingredients_before" not in columns:                   # 0.9.3.4: the list before headings were fetched for it
+        c.execute("ALTER TABLE recipes ADD COLUMN ingredients_before TEXT")
+    if "groups_tried" not in columns:                         # 0.9.3.4: when its page could not be reached last
+        c.execute("ALTER TABLE recipes ADD COLUMN groups_tried REAL")
+    if "picture_order" not in columns:                        # 0.9.3.4: what the picture AI is told to paint
+        c.execute("ALTER TABLE recipes ADD COLUMN picture_order TEXT")
+    if "picture_removed" not in columns:                      # 0.9.3.4: taken away by hand – none is added by itself
+        c.execute("ALTER TABLE recipes ADD COLUMN picture_removed INTEGER")
+    if c.execute("PRAGMA user_version").fetchone()[0] < 1:
+        # pasted text and bookmarklet data saved before origin "pasted" existed: their address is what the page said, not
+        # one Fooodie loaded – such a recipe never shares an AI request either (scan 2026-12-19 F23). Once only: an
+        # import row moved by preferences.merge later must not mark the recipe it was merged into
+        c.execute("""UPDATE recipes SET origin='pasted' WHERE origin='import' AND id IN
+                     (SELECT recipe_id FROM imports WHERE recipe_id IS NOT NULL AND COALESCE(text, '')<>'')""")
+        c.execute("PRAGMA user_version = 1")
+    # rating days written in another form before the date check ("2026-W51-7", "20261220"): one form now, so such a
+    # rating can still be changed or taken back (scan 2026-12-19 F15)
+    _migrate_once(c, 2, "rating_days", _rating_days)
+    # recipe ids are never handed out twice (scan 2026-12-19 F24, follow-up)
+    _migrate_once(c, 3, "recipe_ids", _recipe_ids)
+    # every start, not once: a NAS share that was offline at the migration counts as soon as it is back
+    _counter_above(c, _image_ids())
+    # the last course id given counts from the first start on, also when that course goes before a new one comes (plan._course_id)
+    c.execute("""INSERT OR IGNORE INTO remembered SELECT '_system', 'course_last_id', CAST(m AS TEXT)
+                 FROM (SELECT MAX(id) AS m FROM courses) WHERE m IS NOT NULL""")
+    # courses of a recipe that is gone (older versions left them behind): before version 3 recipe ids were used again,
+    # such a course would come back as another recipe (scan 2026-12-19 F24)
+    c.execute("DELETE FROM courses WHERE recipe_id IS NOT NULL AND recipe_id NOT IN (SELECT id FROM recipes)")
+    # shopping marks of courses that are gone (removed with a recipe, or by an older version): nothing points at them
+    for table in ("shopped", "fresh_later", "left_out"):
+        c.execute("DELETE FROM %s WHERE recipe_id<0 AND -recipe_id NOT IN (SELECT id FROM courses)" % table)
     if "fast" not in {r[1] for r in c.execute("PRAGMA table_info(api_keys)")}:     # 0.9.2: cheap key lookup (keys.lookup)
         c.execute("ALTER TABLE api_keys ADD COLUMN fast TEXT")
     c.execute("CREATE INDEX IF NOT EXISTS api_keys_fast ON api_keys (fast)")
     if "device" not in {r[1] for r in c.execute("PRAGMA table_info(api_keys)")}:   # 0.9.2: one key per device
         c.execute("ALTER TABLE api_keys ADD COLUMN device TEXT")
+
+
+def _migrate_once(c, version, name, work):
+    """Run work(c) once and set user_version to version – all or nothing (a savepoint: inside a transaction, too), so a
+    crash halfway changes nothing and the next start tries again."""
+    if c.execute("PRAGMA user_version").fetchone()[0] >= version:
+        return
+    c.execute("SAVEPOINT " + name)
+    try:
+        work(c)
+        c.execute("PRAGMA user_version = %d" % version)
+        c.execute("RELEASE " + name)      # in here: a failed commit is rolled back, not left open
+    except BaseException:
+        if c.in_transaction:          # SQLite may already have rolled back after some errors (disk full, I/O)
+            c.execute("ROLLBACK TO " + name)
+            c.execute("RELEASE " + name)
+        raise
+
+
+def _rating_days(c):
+    """Of two rows for the same day the newer one stays. Text that is no day at all is left as it is."""
+    for rid, who, day, stars, ts in c.execute("SELECT recipe_id, who, date, stars, ts FROM ratings").fetchall():
+        try:
+            iso = dt.date.fromisoformat(str(day)).isoformat()
+        except ValueError:
+            continue
+        if iso != day:
+            # IS: a row of an old table without person or recipe is found as well (= never matches NULL); such a key
+            # may even be there twice already: the newest of them counts
+            n, newest = c.execute("SELECT COUNT(*), MAX(COALESCE(ts, 0)) FROM ratings WHERE recipe_id IS ? AND "
+                                  "who IS ? AND date=?", (rid, who, iso)).fetchone()
+            if not n or newest < (ts or 0):
+                # removed first, not replaced: a key with NULL in it never conflicts, REPLACE would add a row
+                c.execute("DELETE FROM ratings WHERE recipe_id IS ? AND who IS ? AND date=?", (rid, who, iso))
+                c.execute("INSERT INTO ratings VALUES (?,?,?,?,?)", (rid, who, iso, stars, ts))
+            c.execute("DELETE FROM ratings WHERE recipe_id IS ? AND who IS ? AND date=?", (rid, who, day))
+
+
+def _recipe_ids(c):
+    """Without AUTOINCREMENT SQLite gives a new recipe the id of the newest deleted one – and with it every plan day,
+    vote, tag, timer, import or log entry still pointing at that id. The table is built again with AUTOINCREMENT (same
+    columns, same rows), and its counter starts above every recipe id still named in a recipe_id column (and, at every
+    start, in a picture's file name): such history stays as it is (learning reads it), it just never names another recipe."""
+    sql = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='recipes'").fetchone()[0]
+    if "AUTOINCREMENT" not in sql.upper():
+        columns = c.execute("PRAGMA table_info(recipes)").fetchall()
+        parts = []
+        for _cid, name, kind, notnull, default, key in columns:
+            # a default in brackets: table_info gives "1+1" for DEFAULT (1+1), which alone would be no valid default
+            parts.append('"%s" %s%s%s%s' % (name, kind, " PRIMARY KEY AUTOINCREMENT" if key else "",
+                                           " NOT NULL" if notnull else "", " DEFAULT (%s)" % default if default is not None else ""))
+        names = ", ".join('"%s"' % r[1] for r in columns)
+        c.execute("CREATE TABLE recipes_new (%s)" % ", ".join(parts))
+        c.execute("INSERT INTO recipes_new (%s) SELECT %s FROM recipes" % (names, names))
+        c.execute("DROP TABLE recipes")
+        # legacy: a view or trigger naming recipes is not checked (and fails) while that table is briefly missing
+        c.execute("PRAGMA legacy_alter_table = ON")
+        try:
+            c.execute("ALTER TABLE recipes_new RENAME TO recipes")
+        finally:
+            c.execute("PRAGMA legacy_alter_table = OFF")
+        c.execute("CREATE INDEX IF NOT EXISTS recipes_status ON recipes (status)")
+    high = c.execute("SELECT COALESCE(MAX(id), 0) FROM recipes").fetchone()[0]
+    for (table,) in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
+        if "recipe_id" in {r[1] for r in c.execute('PRAGMA table_info("%s")' % table)}:
+            n = c.execute('SELECT MAX(recipe_id) FROM "%s" WHERE typeof(recipe_id)=\'integer\'' % table).fetchone()[0]
+            high = max(high, n or 0)
+    _counter_above(c, [high])
+
+
+def _counter_above(c, ids):
+    """New recipes get ids above all of these (the counter never goes down)."""
+    high = max(ids, default=0)
+    if not c.execute("UPDATE sqlite_sequence SET seq=MAX(seq, ?) WHERE name='recipes'", (high,)).rowcount:
+        c.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('recipes', ?)", (high,))
+
+
+def _image_ids():
+    """Recipe ids in the names of picture files (<id>.jpg, <id>_small.jpg, <id>_s<step>.jpg): a deleted recipe's pictures
+    stay when its folder could not be reached (NAS offline) – a new recipe must not take them over."""
+    from . import recipe_import          # late: it imports this module
+    found = []
+    for folder in (recipe_import.IMAGES, recipe_import.nas_images()):
+        try:
+            names = os.listdir(folder) if folder else []
+        except OSError:
+            names = []
+        # at most 9 digits: others can write the NAS share, a huge number must not break the start or use up the ids
+        found += [int(m.group(1)) for m in map(re.compile(r"(\d{1,9})(?:_[a-z0-9]+)?\.jpg").fullmatch, names) if m]
+    return found
 
 
 def reconnect(path):
@@ -194,7 +342,11 @@ def recipe(rid, full=True):
     from . import brands                 # brand names out, in the recipe's own language (also recipes saved before 0.9.3.2)
     r = one("SELECT * FROM recipes WHERE id=?", rid)
     if r:
-        r["ingredients"] = json.loads(r["ingredients"] or "[]")
+        for own in ("groups_tried", "picture_order", "picture_removed"):
+            r.pop(own, None)
+        r["headings_undo"] = _headings_undoable(r["ingredients"], r.pop("ingredients_before", None))
+        # as save_recipe keeps them: a line stored longer before (headings fetched later, F8) costs no more when read
+        r["ingredients"] = [str(x)[:300] for x in json.loads(r["ingredients"] or "[]")][:200]
         r["steps"] = json.loads(r["steps"] or "[]")
         language = brands.language_of(r["ingredients"])        # unsure: product brands stay (shop names still go)
         r["ingredients"] = [brands.plain(x, language) if isinstance(x, str) else x for x in r["ingredients"]]
@@ -204,6 +356,25 @@ def recipe(rid, full=True):
         if not full:
             r.pop("steps")
     return r
+
+
+def _headings_undoable(now, before):
+    """Is the list still the one of before with nothing but other headings? Then the old one can come back unharmed."""
+    if not before or now == before:
+        return False
+    from . import ingredients
+    lines, lines_before = ([z for z in json.loads(x or "[]") if not ingredients.is_heading(z)] for x in (now, before))
+    return lines == lines_before
+
+
+def headings_undo(rid):
+    """Put back the ingredients as they were before headings were fetched. -> False if they were changed since."""
+    with transaction():
+        r = one("SELECT ingredients, ingredients_before FROM recipes WHERE id=?", rid)
+        if not r or not _headings_undoable(r["ingredients"], r["ingredients_before"]):
+            return False
+        run("UPDATE recipes SET ingredients=ingredients_before, ingredients_before=NULL, groups_checked=3 WHERE id=?", rid)
+        return True
 
 
 def _text_list(x, count, length):

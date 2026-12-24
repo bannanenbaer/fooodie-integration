@@ -26,6 +26,11 @@ from . import runtime
 
 A4_PT = (595.28, 841.89)
 MARGIN_PT = (42.5, 45.4)            # 15 mm left/right, 16 mm top/bottom – as the @page rule of the sheet
+MAX_PAGES = 30                      # drawn pages at most – a real sheet has a few (scan 2026-12-19 F1)
+# bytes of the drawn pages of one sheet (Pillow keeps an RGB pixel in 4 bytes): 11 A4 pages in colour at 300 dpi (35 MB
+# each), 30 at 150 dpi, never fewer than 4 (600 dpi: 0.56 GB). api._RENDER draws two sheets at once: 0.8 GB, at 600 dpi 1.1 GB
+PAGE_MEMORY = 400_000_000
+LIST_TEXT = 300                     # characters of one shopping-list entry or note that are drawn, wrapped to the column (F38)
 
 
 # ---------------------------------------------------------------- servings (the same rules as _scale in card.js)
@@ -205,12 +210,18 @@ def _chromium_pdf(text):
                    "PLAYWRIGHT_BROWSERS_PATH": os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "/ms-playwright"),
                    "WS_NO_BUFFER_UTIL": "1", "WS_NO_UTF_8_VALIDATE": "1"}
             # our own script without a shell, as pwuser like the import browser; the temporary folder is its working folder
-            p = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "print_run.py")],
-                               input=json.dumps({"html": text}), capture_output=True, text=True, timeout=90, cwd=tempfile.gettempdir(),
-                               env=env, user="pwuser", group="pwuser", extra_groups=[], check=False)
-            a = json.loads(p.stdout or "{}")
+            with subprocess.Popen([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "print_run.py")],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=tempfile.gettempdir(),
+                                  env=env, user="pwuser", group="pwuser", extra_groups=[],
+                                  start_new_session=True) as p:      # its own group, ended with driver and browser like an import's
+                try:
+                    out, said = p.communicate(json.dumps({"html": text}), timeout=90)
+                except BaseException:
+                    recipe_import.browser_end(p)
+                    raise
+            a = json.loads(out or "{}")
             if "pdf" not in a:
-                raise RuntimeError(a.get("error") or (p.stderr or "")[-300:] or "no PDF")
+                raise RuntimeError(a.get("error") or (said or "")[-300:] or "no PDF")
             return base64.b64decode(a["pdf"])
         return render_pdf(text)
     finally:
@@ -224,7 +235,7 @@ def render_pdf(text):
     with sync_playwright() as pw:
         b = pw.chromium.launch(args=["--disable-gpu"], env={k: v for k, v in os.environ.items() if k not in without})
         try:
-            ctx = b.new_context(java_script_enabled=False, service_workers="block")
+            ctx = b.new_context(java_script_enabled=False, service_workers="block", accept_downloads=False)      # F8: no downloads
             ctx.route("**/*", lambda route: route.abort() if not route.request.url.startswith("data:") else route.continue_())
             page = ctx.new_page()
             page.set_content(text, wait_until="load", timeout=30000)
@@ -300,8 +311,13 @@ def _font(size_px, bold=False):
     return ImageFont.load_default(size_px)          # Pillow's own scalable font
 
 
+class _Full(Exception):
+    """The page limit is reached: nothing more is drawn."""
+
+
 class _Pages:
-    """A4 pages drawn at dpi; text in points like the HTML sheet."""
+    """A4 pages drawn at dpi; text in points like the HTML sheet. At most `most` pages: past them the drawing stops
+    and `cut` is set (F1: a text of thousands of line breaks took a 6.5 MB page each until memory ran out)."""
 
     def __init__(self, dpi):
         from PIL import Image
@@ -313,6 +329,8 @@ class _Pages:
         self.left, self.top = self.px(MARGIN_PT[0]), self.px(MARGIN_PT[1])
         self.right, self.bottom = self.size[0] - self.left, self.size[1] - self.top
         self.list = []
+        self.most = max(4, min(MAX_PAGES, PAGE_MEMORY // (self.size[0] * self.size[1] * 4)))     # RGB: Pillow keeps 4 bytes a pixel
+        self.cut = False
         self.new()
 
     def px(self, pt):
@@ -325,22 +343,52 @@ class _Pages:
         return len(self.list) - 1
 
     def draw(self, n):
+        if n >= self.most:
+            self.cut = True
+            raise _Full()
         while n >= len(self.list):
             self.new()
         return self.list[n][1]
 
+    def images(self):
+        """The pages; a cut sheet ends with “...” at the foot of its last page."""
+        if self.cut:
+            self.list[-1][1].text((self.right - self.px(12), self.bottom), "...", font=_font(self.px(11)), fill="#555555")
+        return [im for im, _d in self.list]
+
+    @staticmethod
+    def _most(line, font, width):
+        """More characters of this line than can ever fit the width: its narrowest character decides, with room
+        for kerning, so that a check never has to measure the whole rest of a very long word (F2)."""
+        narrow = min(font.getlength(c) for c in set(line))
+        return int(width / max(narrow, 1.0) * 1.25) + 2
+
+    @staticmethod
+    def _cut(line, font, width, most):
+        """How many characters of a too long word fit: searched in halves, and never among more than `most`
+        characters – one word of 20000 letters took hours one character at a time (F2)."""
+        lo, hi = 1, min(len(line) - 1, most)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if font.getlength(line[:mid]) <= width:
+                lo = mid
+            else:
+                hi = mid - 1
+        return lo
+
     def wrap(self, text, font, width):
         lines = []
-        for para in str(text).split("\n"):
+        text = re.sub(r"\n(?:[^\S\n]*\n)+", "\n\n", str(text))       # runs of empty lines: one (as HTML shows them; F1)
+        for para in text.split("\n"):
             line = ""
             for word in para.split(" "):
                 probe = (line + " " + word) if line else word
                 if font.getlength(probe) <= width or not line:
                     line = probe
-                    while font.getlength(line) > width and len(line) > 1:      # one very long word: cut it
-                        cut = len(line) - 1
-                        while cut > 1 and font.getlength(line[:cut]) > width:
-                            cut -= 1
+                    most = 0                    # once known: only a piece of the rest is measured, never all of it
+                    while len(line) > 1 and font.getlength(line[:most + 1] if most else line) > width:
+                        most = most or self._most(line, font, width)          # one very long word: cut it
+                        cut = self._cut(line, font, width, most)
                         lines.append(line[:cut])
                         line = line[cut:]
                 else:
@@ -354,14 +402,22 @@ _Block = tuple[str | bytes, float, bool, str | None, float, float, float, str | 
 
 
 def _column(p, pos, x, width, blocks):
-    """Place blocks [(text, size_pt, bold, color, indent_pt, before_pt, after_pt, marker)] from pos=(page, y) on."""
+    """Place blocks [(text, size_pt, bold, color, indent_pt, before_pt, after_pt, marker)] from pos=(page, y) on;
+    past the page limit the column ends there (the rest is not drawn)."""
+    try:
+        return _place(p, pos, x, width, blocks)
+    except _Full:
+        return p.most - 1, p.bottom
+
+
+def _place(p, pos, x, width, blocks):
     page, y = pos
     for text, size, bold, color, indent, before, after, marker in blocks:
         if marker == "image":                    # a step picture below its step: at most column wide and 60 mm high
             pic = None                           # a broken picture: the step goes without
             with runtime.keep_going():
-                from PIL import Image
-                in_ = Image.open(io.BytesIO(text)).convert("RGB")
+                from . import recipe_import             # pixel limits and draft() as at import: a stored file may be any picture (F26)
+                in_ = recipe_import.image_small(text, 1600)
                 in_.thumbnail((width - p.px(indent), p.px(170)))
                 pic = in_
             if pic is None:
@@ -402,15 +458,19 @@ def pages(s, dpi=150):
                                                       (s["meta"], 9.5, False, "#555555", 0, 0, 10, None)])
     if s.get("image"):
         with runtime.keep_going():               # a broken picture: the sheet without it
-            from PIL import Image, ImageOps
-            pic = Image.open(io.BytesIO(s["image"])).convert("RGB")
+            from PIL import ImageOps
+            from . import recipe_import                 # pixel limits and draft() as at import (F26, F51)
+            pic = recipe_import.image_small(s["image"], 1600)
             box = (width, min(p.px(198), round(width * pic.height / max(1, pic.width))))      # at most 70 mm high
             pic = ImageOps.fit(pic, box)
-            if y + box[1] > p.bottom:
-                page, y = page + 1, p.top
-            p.draw(page)
-            p.list[page][0].paste(pic, (p.left, y + p.px(4)))
-            y += box[1] + p.px(14)
+            at, top = (page + 1, p.top) if y + box[1] > p.bottom else (page, y)
+            try:
+                p.draw(at)
+            except _Full:                        # past the page limit: the sheet goes on without the picture (no traceback)
+                pass
+            else:
+                p.list[at][0].paste(pic, (p.left, top + p.px(4)))
+                page, y = at, top + box[1] + p.px(14)
     gap = p.px(14)
     left_w = round((width - gap) * 0.34)
     right_x, right_w = p.left + left_w + gap, width - left_w - gap
@@ -440,7 +500,7 @@ def pages(s, dpi=150):
     footer = (_("Source: ") + s["source"] + " · " if s["source"] else "") + "Fooodie"
     if y + p.px(8 + 8.5 * 1.45) <= p.bottom:                     # no extra sheet just for the source line
         _column(p, (page, y), p.left, width, [(footer, 8.5, False, "#777777", 0, 8, 0, None)])
-    return [im for im, _d in p.list]
+    return p.images()
 
 
 def list_pages(title, items, date_text="", dpi=150):
@@ -451,11 +511,12 @@ def list_pages(title, items, date_text="", dpi=150):
                                                       (date_text, 10, False, "#555555", 0, 0, 12, None)])
     blocks: list[_Block] = []
     for text, note in items:
+        text, note = (re.sub(r"\s+", " ", str(t or ""))[:LIST_TEXT] for t in (text, note))   # no line breaks, 300 characters: a few lines, not a book (F38)
         blocks.append((text, 13, False, "#111111", 20, 0, 0 if note else 6, "box"))
         if note:
             blocks.append((note, 8, False, "#777777", 20, 0, 6, None))
     _column(p, (page, y), p.left, width, blocks)
-    return [im for im, _d in p.list]
+    return p.images()
 
 
 __all__ = ["scale", "sheet", "html", "pdf", "pages", "list_pages", "images_pdf", "render_pdf"]

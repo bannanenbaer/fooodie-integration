@@ -161,7 +161,8 @@ def launch(url, token, who):
         z = access(url, token)
         state.update({"running": True, "done": False, "total": 0, "completed": 0, "new": 0, "already": 0, "error": [],
                       "text": _("Reading the recipe list …")})
-    runtime.spawn(_expiry, z, who)
+    busy = _("Too many requests at once – please try again in a moment.")
+    runtime.spawn_or(lambda: state.update({"running": False, "text": busy}), _expiry, z, who)
     return dict(state)
 
 
@@ -188,8 +189,7 @@ def _expiry(z, who):
                             with runtime.keep_going():      # without a picture is fine
                                 b = z.image(r["id"])
                                 if b:
-                                    recipe_import.image_save(rid, b)
-                                    db.run("UPDATE recipes SET image=1 WHERE id=?", rid)
+                                    recipe_import.image_add(rid, b)
                         state["new"] += 1
                     if copying.error is not None:
                         state["error"].append("%s: %s" % (slug, str(copying.error)[:120]))
