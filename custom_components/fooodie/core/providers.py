@@ -9,6 +9,7 @@ and never go back to the browser (only “stored”).
 """
 import base64
 import http.client
+import ipaddress
 import json
 import time
 import urllib.error
@@ -64,7 +65,12 @@ def _origin(url):
         port = p.port
     except ValueError:                  # “http://host:abc” names no server: only the same text again is the same
         return url
-    return p.scheme.lower(), p.hostname, port or {"http": 80, "https": 443}.get(p.scheme.lower())
+    host = p.hostname
+    try:                                # “[::1]” and “[0:0:0:0:0:0:0:1]” are one address
+        host = str(ipaddress.ip_address(host or ""))
+    except ValueError:
+        pass                            # a name
+    return p.scheme.lower(), host, port or {"http": 80, "https": 443}.get(p.scheme.lower())
 
 
 def merge(new, old):

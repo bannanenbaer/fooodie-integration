@@ -221,6 +221,30 @@ def write_safely(path, data, mode=0o644, folder=None):
             os.close(folder)
 
 
+# (never “….tmp.old”: the picture from before that could not be put back, perhaps the only copy – see write_together)
+_LEFT_OVER = re.compile(r"\d+(?:_small|_s\d+)?\.jpg\.\d+\.[0-9a-f]{8}\.tmp(?:\..*)?(?<!\.tmp\.old)")
+
+
+def left_overs_away(target, older=24 * 3600):
+    """New files whose writing was cut off by a power failure (write_safely, write_together) go after a day: only names
+    Fooodie gives, a link is removed itself, never followed. target: a picture folder. -> how many"""
+    gone = 0
+    folder = target_folder(target)
+    try:
+        at = {} if folder is None else {"dir_fd": folder}
+        for name in os.listdir(target):
+            if _LEFT_OVER.fullmatch(name):
+                path = os.path.join(target, name) if folder is None else name
+                with contextlib.suppress(OSError):
+                    if time.time() - os.stat(path, follow_symlinks=False, **at).st_mtime > older:
+                        os.remove(path, **at)
+                        gone += 1
+    finally:
+        if folder is not None:
+            os.close(folder)
+    return gone
+
+
 def write_together(target, files, folder=None):
     """Write files (name, bytes) that belong together into target, all or none (Copilot on #204): every new one lies next
     to its place before the first takes it, and so does a copy of every old one – a full disk is met while the old ones
@@ -230,6 +254,13 @@ def write_together(target, files, folder=None):
     if len(files) == 1:
         write_safely(os.path.join(target, files[0][0]), files[0][1], folder=folder)
         return
+    with _exchanged(target, files, folder):
+        pass
+
+
+@contextlib.contextmanager
+def _exchanged(target, files, folder):
+    """write_together, with the copies of the old files kept until the block has ended: an error in it puts them back."""
     at = {} if folder is None else {"dir_fd": folder}
     both = {} if folder is None else {"src_dir_fd": folder, "dst_dir_fd": folder}
     names = [os.path.join(target, name) if folder is None else name for name, _data in files]
@@ -242,13 +273,14 @@ def write_together(target, files, folder=None):
         for name, tmp, old in zip(names[:-1], new, old_ones, strict=False):
             kept += old or [(name, None)]                # before: a share may do it and still answer with an error
             os.replace(tmp, name, **both)
-        kept += old_ones[-1]
+        kept += old_ones[-1] or [(names[-1], None)]
         try:
             os.replace(new[-1], names[-1], **both)
         except OSError:
             # a share may do it and still answer with an error: with the new picture in its place all is done
             if not _holds(os.path.join(target, files[-1][0]), files[-1][1], folder):
                 raise
+        yield
     except BaseException:
         for name, old in kept:
             with contextlib.suppress(OSError):           # (not put back: it is still there as old)
@@ -334,7 +366,15 @@ def image_find(name):
 
 def read_picture(path):
     """A picture where image_find found it. Its folder is opened without following a link, too: one on the share swapped
-    for a link meanwhile is refused (OSError), as is a link at the picture's own name."""
+    for a link meanwhile is refused (OSError), as is a link at the picture's own name. Moved to the other place since it
+    was found (local folder to the share): looked up once more."""
+    try:
+        return _read_picture(path)
+    except FileNotFoundError:
+        return _read_picture(image_find(os.path.basename(path)))
+
+
+def _read_picture(path):
     name = os.path.basename(path)
     d = next((d for d in (IMAGES, nas_images()) if d and os.path.join(d, name) == path), None)
     if d is None:
@@ -362,25 +402,51 @@ def _jpeg(in_, **kw):
 
 
 def _store(name, data):
-    _store_together([(name, data)])
+    store_together([(name, data)])
 
 
-def _store_together(files):
+@contextlib.contextmanager
+def _opened(target):
+    """target_folder, closed again after the block."""
+    folder = target_folder(target)
+    try:
+        yield folder
+    finally:
+        if folder is not None:
+            os.close(folder)
+
+
+def store_together(files):
     """Store these picture files (name, bytes), all or none."""
     target = write_folder()
     with PICTURES:
-        folder = target_folder(target)
-        try:
+        with _opened(target) as folder:
             write_together(target, files, folder)
-        finally:
-            if folder is not None:
-                os.close(folder)
-        for d in distinct_folders([target, nas_images(), IMAGES])[1:]:
-            for name, _data in files:
-                if os.path.lexists(os.path.join(d, name)):
-                    # in that folder opened once, without following a link (a part of the share swapped for one would
-                    # have the remove delete a file of that name elsewhere – Gemini 2.1)
-                    _remove_in(d, name)
+        _only_in(target, files)
+
+
+@contextlib.contextmanager
+def stored_with(files, here=False):
+    """Store these picture files (name, bytes) together with what the block saves about them: an error in it puts the
+    files back as they were. Until it has ended every old one stays on the disk, in place or as a copy beside it – putting
+    it back writes nothing (CodeRabbit on #238). here: on the VM in any case (it is looked at first)."""
+    if here:
+        make_folder(IMAGES)
+    target = IMAGES if here else write_folder()
+    with PICTURES:
+        with _opened(target) as folder, _exchanged(target, files, folder):
+            yield
+        _only_in(target, files)          # only now that all is saved: until then the old ones there are the ones to be shown
+
+
+def _only_in(target, files):
+    """The files just stored in target go at the other places: an old one there would hide them or be left over."""
+    for d in distinct_folders([target, nas_images(), IMAGES])[1:]:
+        for name, _data in files:
+            if os.path.lexists(os.path.join(d, name)):
+                # in that folder opened once, without following a link (a part of the share swapped for one would
+                # have the remove delete a file of that name elsewhere – Gemini 2.1)
+                _remove_in(d, name)
 
 
 # held while picture files are written, moved to the share or renamed – and with it what is stored about them (whether a
@@ -977,7 +1043,7 @@ def _step_images_load(ctx, urls, referer, until=None):
 
 def step_images_save(rid, images):
     """List (bytes|None) per step -> files <rid>_s<i>.jpg; returns a list with the picture version or None (for the DB)."""
-    v = int(time.time()) % 100000
+    v = int(time.time()) % 100000 or 1               # (0 would be no picture)
     res: list[int | None] = []
     for i, data in enumerate(images or []):
         if not data:
@@ -1278,7 +1344,8 @@ def page_load(url, steps=None, still=False, only_page=False):
             raise RuntimeError(_("The page took too long (over 5 minutes).")) from None
         except OSError as e:                  # the script ended before it read the job (BrokenPipeError)
             browser_end(p)
-            fs[1].join(10)
+            for f in fs:
+                f.join(10)
             print("Import browser:\n" + "\n".join(error_text), flush=True)    # why it ended (it said so on stderr)
             raise RuntimeError(_("The import browser crashed.")) from e
         fs[1].join(10)
@@ -1289,6 +1356,7 @@ def page_load(url, steps=None, still=False, only_page=False):
     if "locked" in a:
         raise Locked(a["locked"])
     if "ok" not in a:
+        fs[0].join(10)                        # all it said on stderr belongs into the log
         if error_text and not a.get("error"):
             print("Import browser:\n" + "\n".join(error_text), flush=True)
         raise RuntimeError(a.get("error") or _("The import browser crashed."))
@@ -1383,7 +1451,7 @@ def page_load_direct(url, steps=None, still=False, only_page=False):
             except PlaywrightError:
                 page = None
             if _split(p.url)[0] != _split(final)[0]:
-                page = None                      # the page went on meanwhile: its text is not this recipe's
+                page, og = None, []              # the page went on meanwhile: its text and picture are not this recipe's
             if only_page:
                 return {"page": page or {}}
             image_url = (r or {}).get("image_url") or (og[0] if og else None)
@@ -1611,7 +1679,7 @@ def image_save(rid, data):
         large = in_.copy()
         large.thumbnail((1200, 1200))
         # together: when a write fails, the recipe's own picture is still there with its small copy (Copilot)
-        _store_together([("%d_small.jpg" % rid, _jpeg(ImageOps.fit(in_, (480, 360)), quality=78)),
+        store_together([("%d_small.jpg" % rid, _jpeg(ImageOps.fit(in_, (480, 360)), quality=78)),
                          ("%d.jpg" % rid, _jpeg(large, quality=85))])
 
 
@@ -1709,14 +1777,19 @@ def image_load(url, until=None):
 def off_pasted(text, url=None):
     """Recipe text pasted by the user, or the recipe data (JSON-LD) that the bookmarklet
     “To Fooodie” copied in the user's own browser (then with page address and picture)."""
+    from . import db
     text = (text or "").strip()
     report(20, _('Reading text …'))
     r = off_jsonld([text]) if text.startswith(("{", "[")) else None
     if r and not r.get("title") and _enough(r.get("ingredients")) and r.get("steps"):
         r["title"] = _('Recipe without a name')         # all else is there, and no AI could find a name in the data either
+    if r and not complete(r):                       # however long the data are: say what is missing in them
+        raise RuntimeError(_('The recipe data contains no steps – please copy the text of the page and paste it.')
+                           if _enough(r.get("ingredients")) else
+                           _('The recipe data contains no list of ingredients – please copy the text of the page and paste it.'))
     if not url:
         m = re.match(r"^(https?://\S+)\s", text)
-        url = (r or {}).get("url") or (m.group(1) if m else None)
+        url = db.source_web((r or {}).get("url")) or (m.group(1) if m else None)      # (the data are anybody's: only a web address)
     image_url = (r or {}).get("image_url")
     until = time.monotonic() + IMPORT_TIME          # all its pictures together, not 21 × 6 hops × 60 s (F12)
     own = None if r else recipe_text.read(text)          # clear headings and lists: no AI needed
